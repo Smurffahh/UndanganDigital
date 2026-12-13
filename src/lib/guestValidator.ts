@@ -1,5 +1,177 @@
 import type { GuestData } from "./db/store";
-import { normalizePhoneNumber, parseRawPhoneToString } from "./phoneUtils";
+import {
+  isTruncatedScientificPhone,
+  normalizePhoneNumber,
+  parseRawPhoneToString,
+} from "./phoneUtils";
+
+const NAME_HEADER_EXACT = [
+  "namatamu",
+  "namalengkap",
+  "nama",
+  "guestname",
+  "fullname",
+  "name",
+  "penerima",
+  "tamuundangan",
+  "tamu",
+];
+
+const PHONE_HEADER_EXACT = [
+  "nomorwhatsapp",
+  "nomorwa",
+  "nowa",
+  "nowhatsapp",
+  "whatsapp",
+  "whatsappnumber",
+  "kontakwhatsapp",
+  "kontakwa",
+  "nomorhpwhatsapp",
+  "nohpwhatsapp",
+  "nomorhpwa",
+  "nohpwa",
+  "nomorwahp",
+  "nowahp",
+  "nomorwhatsapphp",
+  "nowhatsapphp",
+  "hpwhatsapp",
+  "hpwa",
+  "wahp",
+  "nomorhandphone",
+  "nohandphone",
+  "handphone",
+  "nomorhp",
+  "nohp",
+  "nomorteleponwa",
+  "noteleponwa",
+  "nomortelepon",
+  "notelepon",
+  "telepon",
+  "nomortelpwa",
+  "notelpwa",
+  "telpwa",
+  "nomortelp",
+  "notelp",
+  "telp",
+  "nomortelpon",
+  "notelpon",
+  "telpon",
+  "nomortlp",
+  "notlp",
+  "tlp",
+  "nomorponsel",
+  "noponsel",
+  "ponsel",
+  "phonenumber",
+  "phone",
+  "mobilephone",
+  "mobilenumber",
+  "mobile",
+  "cellphone",
+  "cell",
+  "phone1value",
+  "nomorkontak",
+  "nokontak",
+  "kontak",
+  "contactnumber",
+  "nocontact",
+  "contact",
+  "wa",
+  "hp",
+];
+
+const CATEGORY_HEADER_EXACT = [
+  "kategori",
+  "category",
+  "kelompok",
+  "grup",
+  "group",
+  "sesi",
+  "relasi",
+];
+
+const PHONE_HEADER_BLOCKLIST_TOKENS = new Set([
+  "status",
+  "waktu",
+  "tanggal",
+  "tgl",
+  "jam",
+  "link",
+  "tautan",
+  "url",
+  "sent",
+  "kirim",
+  "terkirim",
+  "type",
+  "tipe",
+  "kategori",
+  "category",
+  "grup",
+  "group",
+  "nama",
+  "name",
+  "alamat",
+  "address",
+  "catatan",
+  "note",
+  "notes",
+  "keterangan",
+  "ket",
+]);
+
+const PHONE_HEADER_ALLOWED_TOKENS = new Set([
+  "whatsapp",
+  "handphone",
+  "telepon",
+  "telpon",
+  "telp",
+  "tlp",
+  "ponsel",
+  "mobile",
+  "phone",
+  "cell",
+  "hp",
+  "wa",
+  "nohp",
+  "nowa",
+  "nomorhp",
+  "nomorwa",
+  "kontak",
+  "contact",
+]);
+
+function normalizeHeaderToken(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function splitHeaderTokens(header: string): string[] {
+  return header
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+export function isNameHeaderKey(header: string): boolean {
+  const norm = normalizeHeaderToken(header);
+  return NAME_HEADER_EXACT.includes(norm);
+}
+
+export function isCategoryHeaderKey(header: string): boolean {
+  const norm = normalizeHeaderToken(header);
+  return CATEGORY_HEADER_EXACT.includes(norm);
+}
+
+export function isPhoneHeaderKey(header: string): boolean {
+  const norm = normalizeHeaderToken(header);
+  if (!norm) return false;
+  if (PHONE_HEADER_EXACT.includes(norm)) return true;
+
+  const tokens = splitHeaderTokens(header);
+  if (tokens.some((t) => PHONE_HEADER_BLOCKLIST_TOKENS.has(t))) {
+    return false;
+  }
+  return tokens.some((t) => PHONE_HEADER_ALLOWED_TOKENS.has(t));
+}
 
 function normalizeNameKey(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
@@ -9,17 +181,50 @@ function normalizePhoneKey(phone: string): string {
   return phone.replace(/\D/g, "");
 }
 
-function findRowValue(row: Record<string, any>, candidates: string[]): any {
-  const normCandidates = candidates.map((c) => c.toLowerCase().replace(/[^a-z0-9]/g, ""));
-  for (const [key, value] of Object.entries(row)) {
-    const normKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (normCandidates.includes(normKey)) {
-      if (value !== undefined && value !== null && String(value).trim() !== "") {
-        return value;
+function findPrioritizedValue(
+  row: Record<string, unknown>,
+  exactCandidates: string[],
+  fallbackPredicate?: (header: string) => boolean
+): unknown {
+  const entries = Object.entries(row);
+
+  for (const candidate of exactCandidates) {
+    for (const [key, value] of entries) {
+      if (normalizeHeaderToken(key) === candidate) {
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+          return value;
+        }
       }
     }
   }
+
+  if (fallbackPredicate) {
+    for (const [key, value] of entries) {
+      if (fallbackPredicate(key)) {
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+          return value;
+        }
+      }
+    }
+  }
+
   return "";
+}
+
+function detectPhoneHeaderColumn(rawRows: Array<Record<string, unknown>>): string | null {
+  const seenKeys = new Set<string>();
+  for (const row of rawRows.slice(0, 5)) {
+    for (const key of Object.keys(row)) {
+      seenKeys.add(key);
+    }
+  }
+
+  const keys = Array.from(seenKeys);
+  for (const candidate of PHONE_HEADER_EXACT) {
+    const hit = keys.find((k) => normalizeHeaderToken(k) === candidate);
+    if (hit) return hit;
+  }
+  return keys.find((k) => isPhoneHeaderKey(k)) ?? null;
 }
 
 export interface ValidatedGuest {
@@ -42,10 +247,14 @@ export interface GuestValidationResult {
   totalRows: number;
   validGuests: ValidatedGuest[];
   invalidRows: InvalidGuestRow[];
+  hasPhoneColumn: boolean;
+  detectedPhoneColumn: string | null;
+  withPhoneCount: number;
+  withoutPhoneCount: number;
 }
 
 export function validateGuestImport(
-  rawRows: Array<Record<string, any>>,
+  rawRows: Array<Record<string, unknown>>,
   existingGuests: GuestData[] = []
 ): GuestValidationResult {
   const validGuests: ValidatedGuest[] = [];
@@ -66,72 +275,16 @@ export function validateGuestImport(
     }
   }
 
+  const detectedPhoneColumn = detectPhoneHeaderColumn(rawRows);
+  let withPhoneCount = 0;
+  let withoutPhoneCount = 0;
+
   rawRows.forEach((row, index) => {
     const rowNumber = index + 2;
 
-    const rawName = findRowValue(row, [
-      "namatamu",
-      "nama_tamu",
-      "nama tamu",
-      "nama",
-      "namalengkap",
-      "name",
-      "guestname",
-      "guest_name",
-      "penerima",
-      "tamu",
-      "tamuundangan",
-    ]);
-
-    const rawPhone = findRowValue(row, [
-      "nomorwhatsapp",
-      "nomor_whatsapp",
-      "nomor whatsapp",
-      "nomorwa",
-      "nomor_wa",
-      "nomor wa",
-      "nowa",
-      "no_wa",
-      "no wa",
-      "whatsapp",
-      "wa",
-      "kontakwhatsapp",
-      "kontak wa",
-      "kontak_wa",
-      "kontak",
-      "nokontak",
-      "nomorkontak",
-      "nohp",
-      "no_hp",
-      "no hp",
-      "nomorhp",
-      "nomor_hp",
-      "nomor hp",
-      "handphone",
-      "phone",
-      "phonenumber",
-      "phone_number",
-      "mobile",
-      "cell",
-      "telepon",
-      "notelepon",
-      "nomortelepon",
-      "telp",
-      "notelp",
-      "nomortelp",
-      "hp",
-    ]);
-
-    const rawCategory =
-      findRowValue(row, [
-        "kategori",
-        "category",
-        "kelompok",
-        "grup",
-        "group",
-        "sesi",
-        "relasi",
-      ]) || "Reguler";
+    const rawName = findPrioritizedValue(row, NAME_HEADER_EXACT);
+    const rawPhone = findPrioritizedValue(row, PHONE_HEADER_EXACT, isPhoneHeaderKey);
+    const rawCategory = findPrioritizedValue(row, CATEGORY_HEADER_EXACT) || "Reguler";
 
     const cleanName = String(rawName).trim();
     const phoneInput = parseRawPhoneToString(rawPhone);
@@ -149,11 +302,14 @@ export function validateGuestImport(
     }
 
     let normalizedPhone: string | null = null;
-    if (phoneInput && phoneInput !== "-" && phoneInput !== "0") {
+    if (phoneInput && phoneInput !== "-" && phoneInput !== "—" && phoneInput !== "0") {
       normalizedPhone = normalizePhoneNumber(rawPhone);
       if (!normalizedPhone) {
         let reason = "Nomor WhatsApp tidak valid (harus 10-15 digit angka)";
-        if (/[a-zA-Z]/.test(phoneInput)) {
+        if (isTruncatedScientificPhone(phoneInput)) {
+          reason =
+            "Nomor terpotong notasi ilmiah Excel (mis. 8,12E+11). Ubah format kolom menjadi Text sebelum menyimpan CSV.";
+        } else if (/[a-zA-Z]/.test(phoneInput)) {
           reason = "Nomor WhatsApp tidak boleh mengandung huruf";
         } else if (/^0[2-9]/.test(phoneInput.replace(/\D/g, ""))) {
           reason = "Nomor telepon rumah (PSTN) tidak didukung untuk WhatsApp";
@@ -204,6 +360,12 @@ export function validateGuestImport(
     const isExisting = existingNameMap.has(nameBindex);
     seenNameIndices.add(nameBindex);
 
+    if (normalizedPhone) {
+      withPhoneCount++;
+    } else {
+      withoutPhoneCount++;
+    }
+
     validGuests.push({
       rowNumber,
       name: cleanName,
@@ -217,5 +379,9 @@ export function validateGuestImport(
     totalRows: rawRows.length,
     validGuests,
     invalidRows,
+    hasPhoneColumn: detectedPhoneColumn !== null,
+    detectedPhoneColumn,
+    withPhoneCount,
+    withoutPhoneCount,
   };
 }

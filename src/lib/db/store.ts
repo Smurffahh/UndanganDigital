@@ -836,7 +836,13 @@ export async function createGuest(data: {
         if (existing.length > 0) {
           const [updated] = await db
             .update(schema.guests)
-            .set({ name: encName, category: encCategory, createdBy })
+            .set({
+              name: encName,
+              slugQuery,
+              nameBindex,
+              category: encCategory,
+              createdBy,
+            })
             .where(eq(schema.guests.id, existing[0].id))
             .returning();
           return decryptGuestRecord(updated);
@@ -889,7 +895,8 @@ export async function createGuest(data: {
         .returning();
       return decryptGuestRecord(inserted);
     } catch (e) {
-      console.warn("DB insert guest failed, using local JSON fallback:", e);
+      console.error("DB createGuest failed:", e);
+      throw e;
     }
   }
 
@@ -903,6 +910,8 @@ export async function createGuest(data: {
       local.guests[existingIdx] = {
         ...local.guests[existingIdx],
         name: encName,
+        slugQuery,
+        nameBindex,
         category: encCategory,
         createdBy,
       };

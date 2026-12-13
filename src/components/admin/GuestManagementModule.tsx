@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
-import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import {
   Send,
@@ -26,6 +25,7 @@ import {
 import type { GuestData, WeddingSettingsData } from "@/lib/db/store";
 import { validateGuestImport, type GuestValidationResult } from "@/lib/guestValidator";
 import { normalizePhoneNumber, formatPhoneDisplay } from "@/lib/phoneUtils";
+import { parseSpreadsheetBuffer } from "@/lib/spreadsheetImport";
 import {
   downloadExcelTemplate,
   downloadCsvTemplate,
@@ -76,30 +76,37 @@ function parseBulkGuestLines(
     let name = "";
     let rawPhone = "";
 
-    if (trimmed.includes("|")) {
-      const parts = trimmed.split("|");
+    const extractFromParts = (parts: string[]) => {
+      if (parts.length < 2) {
+        name = trimmed;
+        return;
+      }
+      for (let i = parts.length - 1; i >= 1; i--) {
+        const candidate = parts[i].trim();
+        if (normalizePhoneNumber(candidate) || (candidate.replace(/\D/g, "").length >= 9 && !/[a-zA-Z]/.test(candidate))) {
+          name = parts.slice(0, i).join(", ").trim();
+          rawPhone = candidate;
+          return;
+        }
+      }
       name = parts[0].trim();
-      rawPhone = parts.slice(1).join("|").trim();
+      rawPhone = parts[1].trim();
+    };
+
+    if (trimmed.includes("|")) {
+      extractFromParts(trimmed.split("|").map((p) => p.trim()));
+    } else if (trimmed.includes("\t")) {
+      extractFromParts(trimmed.split("\t").map((p) => p.trim()));
+    } else if (trimmed.includes(";")) {
+      extractFromParts(trimmed.split(";").map((p) => p.trim()));
     } else if (trimmed.includes(" - ")) {
       const parts = trimmed.split(" - ");
       name = parts[0].trim();
       rawPhone = parts.slice(1).join(" - ").trim();
     } else if (trimmed.includes(",")) {
-      const lastCommaIdx = trimmed.lastIndexOf(",");
-      const possiblePhone = trimmed.slice(lastCommaIdx + 1).trim();
-      const possibleName = trimmed.slice(0, lastCommaIdx).trim();
-      if (/\d{7,}/.test(possiblePhone)) {
-        name = possibleName;
-        rawPhone = possiblePhone;
-      } else {
-        name = trimmed;
-      }
-    } else if (trimmed.includes("\t")) {
-      const parts = trimmed.split("\t");
-      name = parts[0].trim();
-      rawPhone = parts.slice(1).join("\t").trim();
+      extractFromParts(trimmed.split(",").map((p) => p.trim()));
     } else {
-      const match = trimmed.match(/^(.*?)[,\s]+(08\d{8,12}|628\d{8,12}|\+628\d{8,12})$/);
+      const match = trimmed.match(/^(.*?)\s+((?:\+?62|0?8)[\d\s\-().]{7,18})$/);
       if (match) {
         name = match[1].trim();
         rawPhone = match[2].trim();
@@ -644,17 +651,30 @@ export function GuestManagementModule({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Ukuran berkas maksimal 5 MB.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const buffer = event.target?.result;
-        const workbook = XLSX.read(buffer, { type: "buffer" });
-        const firstSheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[firstSheetName];
-        const rawJson = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: "" });
+        if (!(buffer instanceof ArrayBuffer)) {
+          toast.error("Gagal membaca isi berkas.");
+          return;
+        }
+
+        const rawJson = parseSpreadsheetBuffer(buffer, file.name, file.type);
 
         if (rawJson.length === 0) {
-          toast.error("Berkas spreadsheet kosong.");
+          toast.error("Berkas spreadsheet kosong atau tidak berisi data tamu.");
+          return;
+        }
+
+        if (rawJson.length > 2000) {
+          toast.error("Maksimal 2.000 baris per impor. Pecah berkas menjadi beberapa bagian.");
           return;
         }
 
@@ -674,24 +694,42 @@ export function GuestManagementModule({
 
     setIsImportingValid(true);
     try {
+      const targetScope = isParent
+        ? "parent"
+        : scopeFilter === "parent"
+        ? "parent"
+        : "couple";
+
       const res = await fetch("/api/admin/guests/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guests: validationResult.validGuests }),
+        body: JSON.stringify({
+          guests: validationResult.validGuests,
+          ownerScope: targetScope,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Gagal mengimpor data tamu.");
       }
 
-      const guestsRes = await fetch("/api/admin/guests");
+      const guestsRes = await fetch("/api/admin/guests", { cache: "no-store" });
       const guestsData = await guestsRes.json();
       if (guestsData.success) {
         onGuestsChange(guestsData.data);
       }
       setIsStagingModalOpen(false);
       setValidationResult(null);
-      toast.success(`${validationResult.validGuests.length} tamu berhasil diimpor.`);
+
+      const importedCount = Number(data.count ?? validationResult.validGuests.length);
+      const withPhone = Number(data.withPhone ?? validationResult.withPhoneCount);
+      const noPhone = Number(data.noPhone ?? validationResult.withoutPhoneCount);
+
+      if (noPhone > 0) {
+        toast.success(`${importedCount} tamu diimpor (${withPhone} dengan nomor WA, ${noPhone} tanpa nomor WA).`);
+      } else {
+        toast.success(`${importedCount} tamu berhasil diimpor beserta nomor WhatsApp.`);
+      }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal mengimpor tamu.");
     } finally {
@@ -727,12 +765,18 @@ export function GuestManagementModule({
       throw new Error(data.error || "Gagal menambahkan tamu.");
     }
 
-    const guestsRes = await fetch("/api/admin/guests");
+    const guestsRes = await fetch("/api/admin/guests", { cache: "no-store" });
     const guestsData = await guestsRes.json();
     if (guestsData.success) {
       onGuestsChange(guestsData.data);
     }
-    toast.success(`${payloadGuests.length} tamu berhasil ditambahkan.`);
+    const withPhone = Number(data.withPhone ?? 0);
+    const noPhone = Number(data.noPhone ?? 0);
+    if (noPhone > 0) {
+      toast.success(`${payloadGuests.length} tamu ditambahkan (${withPhone} dengan nomor WA, ${noPhone} tanpa nomor WA).`);
+    } else {
+      toast.success(`${payloadGuests.length} tamu berhasil ditambahkan beserta nomor WhatsApp.`);
+    }
   };
 
   return (
@@ -940,7 +984,7 @@ export function GuestManagementModule({
                 title="Unggah berkas Excel atau CSV"
               >
                 <Upload className="h-4 w-4" />
-                <span>Impor Excel</span>
+                <span>Impor CSV / Excel</span>
               </Button>
               <input
                 ref={fileInputRef}

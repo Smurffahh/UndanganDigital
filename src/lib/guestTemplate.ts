@@ -262,7 +262,7 @@ export function exportGuestsToExcel(guests: GuestData[], baseUrl?: string): Buff
       headers,
       ...guests.map((g) => {
         const link = g.slugQuery ? `${origin}/?kpd=${g.slugQuery}` : origin;
-        const phone = g.whatsappNumber ? String(g.whatsappNumber) : "-";
+        const phone = g.whatsappNumber ? sanitizeCellForSpreadsheet(g.whatsappNumber) : "-";
         return [
           sanitizeCellForSpreadsheet(g.name),
           phone,

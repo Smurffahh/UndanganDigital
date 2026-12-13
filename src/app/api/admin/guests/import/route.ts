@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     let noPhoneCount = 0;
 
     const sanitizeField = (val: unknown, maxLen = 80): string => {
-      if (!val) return "";
+      if (val === null || val === undefined) return "";
       const str = String(val).replace(/[\u0000-\u001F\u007F-\u009F]/g, "").trim();
       const neutralized = str.replace(/^[=\+\-@\t\r]+/, "");
       return neutralized.slice(0, maxLen).trim();
@@ -72,6 +72,13 @@ export async function POST(request: Request) {
         };
       })
       .filter((item): item is { name: string; whatsappNumber: string | null; category: string } => item !== null);
+
+    if (cleanedGuests.length === 0) {
+      return NextResponse.json(
+        { success: false, error: "Tidak ada data nama tamu yang valid untuk diimpor" },
+        { status: 400, headers: NO_CACHE_HEADERS }
+      );
+    }
 
     const ownerScope =
       session.role === "parent"

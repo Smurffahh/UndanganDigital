@@ -123,7 +123,10 @@ export function parseCsvTextToMatrix(rawText: string): string[][] {
       continue;
     }
 
-    if (ch === '"' && field.trim() === "") {
+    // FIX #1: changed field.trim() === "" to field === ""
+    // A field like "  foo  " inside quotes is legitimate; we only want to
+    // open a quoted field when no characters have been accumulated yet.
+    if (ch === '"' && field === "") {
       field = "";
       inQuotes = true;
     } else if (ch === delimiter) {
@@ -267,10 +270,27 @@ export function parseSpreadsheetBuffer(
   const firstSheetName = workbook.SheetNames[0];
   if (!firstSheetName) return [];
   const sheet = workbook.Sheets[firstSheetName];
-  const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+
+  // FIX #2: Normalize every cell to a plain string before passing downstream.
+  // XLSX.utils.sheet_to_json with raw: true returns numbers (which are fine),
+  // but it can also return booleans, Dates, or null. Converting all values to
+  // strings keeps phoneUtils and guestValidator type-safe and prevents
+  // Excel booleans (TRUE/FALSE) or formatted numbers from silently disappearing.
+  const rawMatrix: unknown[][] = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
     header: 1,
     defval: "",
     raw: true,
   });
-  return matrixToRowObjects(matrix);
+
+  const normalizedMatrix = rawMatrix.map((row) =>
+    row.map((cell) => {
+      if (cell === null || cell === undefined) return "";
+      if (typeof cell === "number") return cell.toString();
+      if (typeof cell === "boolean") return cell ? "TRUE" : "FALSE";
+      if (cell instanceof Date) return cell.toISOString();
+      return String(cell);
+    })
+  );
+
+  return matrixToRowObjects(normalizedMatrix);
 }

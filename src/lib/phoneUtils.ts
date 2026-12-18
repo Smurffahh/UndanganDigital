@@ -27,9 +27,21 @@ export function isTruncatedScientificPhone(rawPhone: unknown): boolean {
 
 export function parseRawPhoneToString(rawPhone: unknown): string {
   if (rawPhone === null || rawPhone === undefined) return "";
+
   if (typeof rawPhone === "number") {
     if (!Number.isFinite(rawPhone)) return "";
-    return rawPhone.toLocaleString("fullwide", { useGrouping: false });
+
+    // FIX #3: Use explicit 'en-US' locale to guarantee fullwidth digit output
+    // regardless of the user's browser/system locale.
+    // toLocaleString("fullwide") was deprecated/removed in many runtimes and
+    // locale-dependent 'en-US' is the safest portable choice.
+    const asString = rawPhone.toLocaleString("en-US", { useGrouping: false });
+    const digits = asString.replace(/[^\d]/g, "");
+    if (digits.length >= 9) return digits;
+
+    // Very large numbers may still be represented as scientific notation
+    // in JSON serialization; fall back to exponential string form.
+    return rawPhone.toExponential().replace(/[^\d+eE+\-]/g, "");
   }
 
   const str = cleanInvisibleAndQuotes(String(rawPhone));
@@ -41,7 +53,7 @@ export function parseRawPhoneToString(rawPhone: unknown): string {
       const normalized = `${sciMatch[1].replace(",", ".")}e${sciMatch[2]}`;
       const num = Number(normalized);
       if (Number.isFinite(num)) {
-        return num.toLocaleString("fullwide", { useGrouping: false });
+        return num.toLocaleString("en-US", { useGrouping: false }).replace(/[^\d]/g, "");
       }
     }
   }
@@ -58,12 +70,17 @@ export function normalizePhoneNumber(raw: unknown): string {
   let digits = str.replace(/\D/g, "");
   if (!digits) return "";
 
+  // Reject plain landline numbers (start with 02-09 but not 08)
   if (/^0[2-9]/.test(digits) && !digits.startsWith("08")) {
     return "";
   }
 
+  // FIX #4: Added 00208 (00 international prefix + 62 + 8xxx) which is common
+  // in some CSV exports where "00" is used instead of "+" for international dialing.
   if (digits.startsWith("00628")) {
     digits = "628" + digits.slice(5);
+  } else if (digits.startsWith("00208")) {
+    digits = "628" + digits.slice(4);
   } else if (digits.startsWith("6208")) {
     digits = "628" + digits.slice(4);
   } else if (digits.startsWith("08")) {

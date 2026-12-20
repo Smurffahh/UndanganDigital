@@ -35,6 +35,10 @@ interface DigitalEnvelopeProps {
   giftAddress: GiftAddress;
   qrisImageUrl?: string;
   fontTheme?: FontTheme;
+  showGroomAccount?: boolean;
+  showBrideAccount?: boolean;
+  groomFirstName?: string;
+  brideFirstName?: string;
 }
 
 function AestheticGoldQRCode() {
@@ -56,6 +60,10 @@ export function DigitalEnvelope({
   giftAddress,
   qrisImageUrl,
   fontTheme = "classic",
+  showGroomAccount = true,
+  showBrideAccount = true,
+  groomFirstName = "Fauzan",
+  brideFirstName = "Sinta",
 }: DigitalEnvelopeProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showQrisModal, setShowQrisModal] = useState(false);
@@ -74,7 +82,15 @@ export function DigitalEnvelope({
     }
   };
 
-  const allAccounts = [...bankAccounts, ...ewallets];
+  const allAccounts = [...bankAccounts, ...ewallets].filter((acc) => {
+    const holderLower = acc.holder.toLowerCase();
+    const isGroom = groomFirstName ? holderLower.includes(groomFirstName.toLowerCase()) : false;
+    const isBride = brideFirstName ? holderLower.includes(brideFirstName.toLowerCase()) : false;
+
+    if (isGroom && !showGroomAccount) return false;
+    if (isBride && !showBrideAccount) return false;
+    return true;
+  });
   const safeQrisImgSrc = sanitizeSafeMediaSrc(qrisImageUrl, "");
   const safeQrisDownloadHref = sanitizeSafeHref(qrisImageUrl, "");
 

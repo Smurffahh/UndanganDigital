@@ -406,6 +406,10 @@ export function InvitationOrchestrator({
                 giftAddress={settings.giftAddress}
                 qrisImageUrl={settings.qrisImageUrl}
                 fontTheme={fontTheme}
+                showGroomAccount={settings.showGroomAccount}
+                showBrideAccount={settings.showBrideAccount}
+                groomFirstName={settings.groomName.trim().split(/\s+/)[0]}
+                brideFirstName={settings.brideName.trim().split(/\s+/)[0]}
               />
             )}
 

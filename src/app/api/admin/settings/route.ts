@@ -100,6 +100,8 @@ const updateSettingsSchema = z.object({
   tasyakuranAddress: z.string().max(1000).optional(),
   tasyakuranMapsUrl: safeMapsUrlOrPath,
   showPublicPreviewWishes: z.boolean().optional(),
+  showGroomAccount: z.boolean().optional(),
+  showBrideAccount: z.boolean().optional(),
   fontTheme: z.enum(FONT_THEME_VALUES).optional(),
   createdAt: z.union([z.string().max(64), z.date()]).optional(),
   updatedAt: z.union([z.string().max(64), z.date()]).optional(),
@@ -140,6 +142,19 @@ export async function PUT(request: Request) {
           success: false,
           error: "Validasi data gagal",
           details: parseResult.error.flatten(),
+        },
+        { status: 400, headers: NO_CACHE_HEADERS }
+      );
+    }
+
+    if (
+      parseResult.data.showGroomAccount === false &&
+      parseResult.data.showBrideAccount === false
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Minimal satu rekening mempelai harus ditampilkan. Nyalakan kembali salah satu toggle.",
         },
         { status: 400, headers: NO_CACHE_HEADERS }
       );

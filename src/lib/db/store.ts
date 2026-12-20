@@ -210,6 +210,8 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     tasyakuranAddress: strOrFallback(row.tasyakuranAddress, DEFAULT_WEDDING_SETTINGS.tasyakuranAddress),
     tasyakuranMapsUrl: strOrFallback(row.tasyakuranMapsUrl, DEFAULT_WEDDING_SETTINGS.tasyakuranMapsUrl),
     showPublicPreviewWishes: boolOrFallback(row.showPublicPreviewWishes, DEFAULT_WEDDING_SETTINGS.showPublicPreviewWishes),
+    showGroomAccount: boolOrFallback(row.showGroomAccount, DEFAULT_WEDDING_SETTINGS.showGroomAccount),
+    showBrideAccount: boolOrFallback(row.showBrideAccount, DEFAULT_WEDDING_SETTINGS.showBrideAccount),
     fontTheme: normalizeFontTheme(row.fontTheme),
   });
 }
@@ -365,6 +367,8 @@ async function ensureSettingsColumns() {
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS tasyakuran_maps_url TEXT DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_public_preview_wishes BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS font_theme VARCHAR(32) NOT NULL DEFAULT 'classic'`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_groom_account BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_bride_account BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS owner_scope VARCHAR(50) NOT NULL DEFAULT 'couple'`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS created_by VARCHAR(50)`;
     await sql`CREATE INDEX IF NOT EXISTS idx_guests_owner_scope ON guests(owner_scope)`;
@@ -438,6 +442,8 @@ export async function getWeddingSettings(): Promise<WeddingSettingsData> {
         brideParents: DEFAULT_WEDDING_SETTINGS.brideParents,
         waMessageTemplate: DEFAULT_WEDDING_SETTINGS.waMessageTemplate,
         showPublicPreviewWishes: DEFAULT_WEDDING_SETTINGS.showPublicPreviewWishes,
+        showGroomAccount: DEFAULT_WEDDING_SETTINGS.showGroomAccount,
+        showBrideAccount: DEFAULT_WEDDING_SETTINGS.showBrideAccount,
         fontTheme: DEFAULT_WEDDING_SETTINGS.fontTheme,
       }).returning();
       if (inserted) {

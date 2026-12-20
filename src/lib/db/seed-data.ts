@@ -315,6 +315,8 @@ export const DEFAULT_WEDDING_SETTINGS = {
   tasyakuranAddress: "",
   tasyakuranMapsUrl: "",
   showPublicPreviewWishes: true,
+  showGroomAccount: true,
+  showBrideAccount: true,
   fontTheme: "classic" as FontTheme,
   waMessageTemplate: `Kepada Yth.
 *{nama_tamu}*

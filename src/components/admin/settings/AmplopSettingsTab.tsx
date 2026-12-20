@@ -93,6 +93,44 @@ export function AmplopSettingsTab({ formData, onChange }: AmplopSettingsTabProps
     <div className="space-y-6">
       <Card className="border-slate-200/80 shadow-xs">
         <CardHeader className="pb-3">
+          <div className="flex items-center gap-2">
+            <CreditCard className="h-4 w-4 text-[#6B1222]" />
+            <div>
+              <CardTitle className="text-base font-bold text-slate-900">
+                Visibilitas Rekening Mempelai
+              </CardTitle>
+              <CardDescription className="mt-0.5">
+                Pilih rekening mana yang ditampilkan di halaman undangan. Setidaknya satu rekening mempelai harus aktif.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-[#6B1222] focus:ring-[#6B1222]"
+                checked={formData.showGroomAccount !== false}
+                onChange={(e) => onChange("showGroomAccount", e.target.checked)}
+              />
+              <span className="text-xs font-medium text-slate-700">Tampilkan rekening {formData.groomName ? `(${formData.groomName.trim().split(/\s+/)[0]})` : "(Groom)"}</span>
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-[#6B1222] focus:ring-[#6B1222]"
+                checked={formData.showBrideAccount !== false}
+                onChange={(e) => onChange("showBrideAccount", e.target.checked)}
+              />
+              <span className="text-xs font-medium text-slate-700">Tampilkan rekening {formData.brideName ? `(${formData.brideName.trim().split(/\s+/)[0]})` : "(Bride)"}</span>
+            </label>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="border-slate-200/80 shadow-xs">
+        <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-[#6B1222]" />

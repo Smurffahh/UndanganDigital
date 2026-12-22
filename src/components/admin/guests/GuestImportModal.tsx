@@ -21,6 +21,9 @@ interface GuestImportModalProps {
   result: GuestValidationResult | null;
   onConfirmImport: () => void;
   isImporting: boolean;
+  inviteFormat: "couple" | "parent";
+  onInviteFormatChange: (value: "couple" | "parent") => void;
+  formatLocked?: boolean;
 }
 
 export function GuestImportModal({
@@ -29,6 +32,9 @@ export function GuestImportModal({
   result,
   onConfirmImport,
   isImporting,
+  inviteFormat,
+  onInviteFormatChange,
+  formatLocked = false,
 }: GuestImportModalProps) {
   const [activeTab, setActiveTab] = useState<"valid" | "invalid">("valid");
 
@@ -60,6 +66,65 @@ export function GuestImportModal({
         </DialogHeader>
 
         <div className="space-y-3 my-2">
+          <fieldset className="p-3 rounded-xl border border-slate-200 bg-slate-50/50">
+            <legend className="text-xs font-semibold text-slate-700 px-1">
+              Format Undangan
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1" role="radiogroup" aria-label="Format undangan">
+              <label
+                className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
+                  formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                } ${
+                  inviteFormat === "couple"
+                    ? "border-[#6B1222] bg-[#6B1222]/5"
+                    : "border-slate-200 bg-white hover:bg-slate-50"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="invite-format"
+                  value="couple"
+                  checked={inviteFormat === "couple"}
+                  disabled={formatLocked}
+                  onChange={() => onInviteFormatChange("couple")}
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-900">Mempelai</span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    Pesan WA memakai &ldquo;pernikahan kami&rdquo;
+                  </span>
+                </span>
+              </label>
+
+              <label
+                className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
+                  formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                } ${
+                  inviteFormat === "parent"
+                    ? "border-[#6B1222] bg-[#6B1222]/5"
+                    : "border-slate-200 bg-white hover:bg-slate-50"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="invite-format"
+                  value="parent"
+                  checked={inviteFormat === "parent"}
+                  disabled={formatLocked}
+                  onChange={() => onInviteFormatChange("parent")}
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-900">Orang Tua</span>
+                  <span className="block text-[11px] text-slate-500 mt-0.5">
+                    Pesan WA memakai &ldquo;pernikahan putra-putri kami&rdquo;
+                  </span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"

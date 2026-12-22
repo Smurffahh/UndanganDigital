@@ -165,6 +165,9 @@ export function GuestManagementModule({
   const [newOwnerScope, setNewOwnerScope] = useState<"couple" | "parent">(
     isParent ? "parent" : "couple"
   );
+  const [inviteFormat, setInviteFormat] = useState<"couple" | "parent">(
+    isParent ? "parent" : "couple"
+  );
 
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
@@ -694,11 +697,7 @@ export function GuestManagementModule({
 
     setIsImportingValid(true);
     try {
-      const targetScope = isParent
-        ? "parent"
-        : scopeFilter === "parent"
-        ? "parent"
-        : "couple";
+      const targetScope = isParent ? "parent" : inviteFormat;
 
       const res = await fetch("/api/admin/guests/import", {
         method: "POST",
@@ -1230,6 +1229,9 @@ export function GuestManagementModule({
         result={validationResult}
         onConfirmImport={confirmImportValidGuests}
         isImporting={isImportingValid}
+        inviteFormat={inviteFormat}
+        onInviteFormatChange={setInviteFormat}
+        formatLocked={isParent}
       />
 
       <GuestBulkTextModal

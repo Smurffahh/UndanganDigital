@@ -116,6 +116,18 @@ export const GROOM_SIDE_KEYS = [
   "groomSideEventDateLabel",
   "groomSideBankAccounts",
   "groomSideShowAccount",
+  "showGroomPhysicalGift",
+  "groomSideShowTasyakuran",
+  "groomSideTasyakuranTitle",
+  "groomSideTasyakuranStartDate",
+  "groomSideTasyakuranEndDate",
+  "groomSideTasyakuranTime",
+  "groomSideTasyakuranVenue",
+  "groomSideTasyakuranAddress",
+  "groomSideTasyakuranMapsUrl",
+  "groomSideTasyakuranMapsLatitude",
+  "groomSideTasyakuranMapsLongitude",
+  "groomSideTasyakuranMapsEmbed",
 ] as const;
 
 export function parentAllowedSettingKeys(guestScope?: string | null): readonly string[] {

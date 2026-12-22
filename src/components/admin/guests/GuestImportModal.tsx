@@ -71,57 +71,39 @@ export function GuestImportModal({
               Format Undangan
             </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1" role="radiogroup" aria-label="Format undangan">
-              <label
-                className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
-                  formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-                } ${
-                  inviteFormat === "couple"
-                    ? "border-[#6B1222] bg-[#6B1222]/5"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="invite-format"
-                  value="couple"
-                  checked={inviteFormat === "couple"}
-                  disabled={formatLocked}
-                  onChange={() => onInviteFormatChange("couple")}
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
-                />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-slate-900">Mempelai</span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
-                    Pesan WA memakai &ldquo;pernikahan kami&rdquo;
+              {(
+                [
+                  { value: "couple", title: "Mempelai", desc: "Pesan WA memakai “pernikahan kami”" },
+                  { value: "bride_parent", title: "Orang Tua Wanita", desc: "Pesan WA memakai “pernikahan putri kami”" },
+                  { value: "groom_parent", title: "Orang Tua Pria", desc: "Pesan WA memakai “pernikahan putra kami”" },
+                  { value: "groom", title: "Pihak Pria", desc: "Pesan WA memakai “pernikahan kami”" },
+                ] as const
+              ).map((option) => (
+                <label
+                  key={option.value}
+                  className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
+                    formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+                  } ${
+                    inviteFormat === option.value
+                      ? "border-[#6B1222] bg-[#6B1222]/5"
+                      : "border-slate-200 bg-white hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="invite-format"
+                    value={option.value}
+                    checked={inviteFormat === option.value}
+                    disabled={formatLocked}
+                    onChange={() => onInviteFormatChange(option.value)}
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-slate-900">{option.title}</span>
+                    <span className="block text-[11px] text-slate-500 mt-0.5">{option.desc}</span>
                   </span>
-                </span>
-              </label>
-
-              <label
-                className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
-                  formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
-                } ${
-                  inviteFormat !== "couple"
-                    ? "border-[#6B1222] bg-[#6B1222]/5"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="invite-format"
-                  value="bride_parent"
-                  checked={inviteFormat !== "couple"}
-                  disabled={formatLocked}
-                  onChange={() => onInviteFormatChange("bride_parent")}
-                  className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
-                />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-slate-900">Orang Tua</span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
-                    Pesan WA memakai &ldquo;pernikahan putra-putri kami&rdquo;
-                  </span>
-                </span>
-              </label>
+                </label>
+              ))}
             </div>
           </fieldset>
 

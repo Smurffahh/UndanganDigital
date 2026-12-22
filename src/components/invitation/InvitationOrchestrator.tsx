@@ -67,6 +67,7 @@ interface InvitationOrchestratorProps {
   guestToken?: string | null;
   rsvpTicket?: string | null;
   showWishesInPreview?: boolean;
+  showPhysicalGift?: boolean;
   fontTheme?: FontTheme;
 }
 
@@ -81,6 +82,7 @@ export function InvitationOrchestrator({
   guestToken = null,
   rsvpTicket = null,
   showWishesInPreview = true,
+  showPhysicalGift = true,
   fontTheme: rawFontTheme,
 }: InvitationOrchestratorProps) {
   const fontTheme = normalizeFontTheme(rawFontTheme ?? settings.fontTheme);
@@ -408,6 +410,7 @@ export function InvitationOrchestrator({
                 fontTheme={fontTheme}
                 showGroomAccount={settings.showGroomAccount}
                 showBrideAccount={settings.showBrideAccount}
+                showPhysicalGift={showPhysicalGift}
                 groomFirstName={settings.groomName.trim().split(/\s+/)[0]}
                 brideFirstName={settings.brideName.trim().split(/\s+/)[0]}
               />

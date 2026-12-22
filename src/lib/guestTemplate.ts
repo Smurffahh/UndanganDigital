@@ -13,52 +13,71 @@ export interface TemplateGuestSample {
 export const DEFAULT_COUPLE_WA_TEMPLATE = `Kepada Yth.
 *{nama_tamu}*
 
-_Assalamu'alaikum Warahmatullahi Wabarakatuh_
+_Assalamu’alaikum Warahmatullahi Wabarakatuh_
 
-Tanpa mengurangi rasa hormat, perkenankan kami mengundang Bapak/Ibu/Saudara/i *{nama_tamu}* untuk menghadiri acara pernikahan kami:
+Tanpa mengurangi rasa hormat, perkenankan kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan kami:
 
 *Fauzan & Sinta*
 
-Untuk informasi lengkap mengenai waktu dan lokasi acara, silakan kunjungi tautan berikut:
+Informasi lengkap mengenai waktu, lokasi acara, dan konfirmasi kehadiran dapat diakses melalui tautan undangan resmi berikut:
 {link_undangan}
 
-Merupakan suatu kebahagiaan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
+Merupakan suatu kebahagiaan dan kehormatan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
 
-Mohon maaf apabila undangan hanya dapat dibagikan melalui pesan ini.
-
-Terima kasih banyak atas perhatian dan doanya.
-
-_Wassalamu'alaikum Warahmatullahi Wabarakatuh_
+_Wassalamu’alaikum Warahmatullahi Wabarakatuh_
 
 Kami yang berbahagia,
 *Fauzan & Sinta*`;
 
-export const DEFAULT_PARENT_WA_TEMPLATE = `Kepada Yth.
+export const DEFAULT_BRIDE_PARENT_WA_TEMPLATE = `Kepada Yth.
 *{nama_tamu}*
 
-_Assalamu'alaikum Warahmatullahi Wabarakatuh_
+_Assalamu’alaikum Warahmatullahi Wabarakatuh_
 
-Tanpa mengurangi rasa hormat, perkenankan kami sekeluarga mengundang Bapak/Ibu/Saudara/i *{nama_tamu}* untuk menghadiri acara pernikahan putra-putri kami:
+Tanpa mengurangi rasa hormat, perkenankan kami selaku orang tua mempelai wanita mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan putri kami:
 
 *Fauzan & Sinta*
 
-Untuk informasi lengkap mengenai waktu dan lokasi acara, silakan kunjungi tautan berikut:
+Informasi lengkap mengenai waktu, lokasi acara, dan konfirmasi kehadiran dapat diakses melalui tautan undangan resmi berikut:
 {link_undangan}
 
-Merupakan suatu kebahagiaan bagi kami sekeluarga apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
+Merupakan suatu kebahagiaan dan kehormatan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
 
-Mohon maaf apabila undangan hanya dapat dibagikan melalui pesan ini.
-
-Terima kasih banyak atas perhatian dan doanya.
-
-_Wassalamu'alaikum Warahmatullahi Wabarakatuh_
+_Wassalamu’alaikum Warahmatullahi Wabarakatuh_
 
 Kami yang berbahagia,
 *{pengirim}*`;
 
-export function getDefaultWaTemplate(role?: string, coupleDefaultTemplate?: string): string {
+export const DEFAULT_GROOM_PARENT_WA_TEMPLATE = `Kepada Yth.
+*{nama_tamu}*
+
+_Assalamu’alaikum Warahmatullahi Wabarakatuh_
+
+Tanpa mengurangi rasa hormat, perkenankan kami selaku orang tua mempelai pria mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara pernikahan putra kami:
+
+*Fauzan & Sinta*
+
+Informasi lengkap mengenai waktu, lokasi acara, dan konfirmasi kehadiran dapat diakses melalui tautan undangan resmi berikut:
+{link_undangan}
+
+Merupakan suatu kebahagiaan dan kehormatan bagi kami apabila Bapak/Ibu/Saudara/i berkenan hadir dan memberikan doa restu.
+
+_Wassalamu’alaikum Warahmatullahi Wabarakatuh_
+
+Kami yang berbahagia,
+*{pengirim}*`;
+
+export const DEFAULT_PARENT_WA_TEMPLATE = DEFAULT_BRIDE_PARENT_WA_TEMPLATE;
+
+export function getDefaultWaTemplate(
+  role?: string,
+  coupleDefaultTemplate?: string,
+  guestScope?: string | null
+): string {
   if (role === "parent") {
-    return DEFAULT_PARENT_WA_TEMPLATE;
+    return guestScope === "groom_parent"
+      ? DEFAULT_GROOM_PARENT_WA_TEMPLATE
+      : DEFAULT_BRIDE_PARENT_WA_TEMPLATE;
   }
   return coupleDefaultTemplate || DEFAULT_COUPLE_WA_TEMPLATE;
 }
@@ -75,6 +94,7 @@ export interface RenderWaMessageOptions {
   venueAddress?: string;
   displayName?: string;
   role?: string;
+  guestScope?: string | null;
 }
 
 export function renderWaMessage(options: RenderWaMessageOptions): string {
@@ -90,6 +110,7 @@ export function renderWaMessage(options: RenderWaMessageOptions): string {
     venueAddress = "",
     displayName,
     role,
+    guestScope,
   } = options;
 
   const token = guestToken || "";
@@ -98,8 +119,12 @@ export function renderWaMessage(options: RenderWaMessageOptions): string {
   const brideShort = brideName.trim().split(" ")[0] || "Sinta";
   const mempelai = `${groomShort} & ${brideShort}`;
   const isParent = role === "parent";
+  const defaultParentSender =
+    guestScope === "groom_parent"
+      ? "Keluarga Besar Orang Tua Mempelai Pria"
+      : "Keluarga Besar Orang Tua Mempelai Wanita";
   const defaultSender = isParent
-    ? displayName?.trim() || "Keluarga Besar Orang Tua Mempelai"
+    ? displayName?.trim() || defaultParentSender
     : mempelai;
 
   const eventDate = weddingDateIso ? formatWaEventDate(weddingDateIso) : "";

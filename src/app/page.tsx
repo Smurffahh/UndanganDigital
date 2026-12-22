@@ -108,46 +108,79 @@ export default async function InvitationPage({ searchParams }: PageProps) {
     fontTheme: normalizeFontTheme(rawSettings.fontTheme),
   };
 
-  if (verifiedGuest && verifiedGuest.ownerScope === "groom") {
+  const isGroomSideScope =
+    verifiedGuest?.ownerScope === "groom" || verifiedGuest?.ownerScope === "groom_parent";
+
+  if (verifiedGuest && isGroomSideScope) {
     const groomBankAccounts = settings.groomSideBankAccounts;
-    settings.venueName = settings.groomSideVenueName || settings.venueName;
-    settings.venueAddress = settings.groomSideVenueAddress || settings.venueAddress;
-    settings.venuePlusCode = settings.groomSideVenuePlusCode || settings.venuePlusCode;
-    settings.googleMapsUrl = settings.groomSideMapsUrl || settings.googleMapsUrl;
-    settings.googleMapsEmbed = settings.groomSideMapsEmbed || settings.googleMapsEmbed;
-    settings.mapsLatitude = settings.groomSideMapsLatitude || settings.mapsLatitude;
-    settings.mapsLongitude = settings.groomSideMapsLongitude || settings.mapsLongitude;
-    settings.akadTime = settings.groomSideAkadTime || settings.akadTime;
-    settings.resepsiTime = settings.groomSideResepsiTime || settings.resepsiTime;
-    settings.eventDateLabel = settings.groomSideEventDateLabel || settings.eventDateLabel;
+    // Akad & Resepsi selalu mengikuti data mempelai wanita; pihak pria hanya mengatur tasyakuran, kado fisik, dan rekening.
+    if (settings.groomSideShowTasyakuran) {
+      settings.showTasyakuran = true;
+      settings.tasyakuranSameLocation = false;
+      settings.tasyakuranTitle = settings.groomSideTasyakuranTitle.trim() || settings.tasyakuranTitle;
+      settings.tasyakuranStartDate = settings.groomSideTasyakuranStartDate.trim() || settings.tasyakuranStartDate;
+      settings.tasyakuranEndDate =
+        settings.groomSideTasyakuranEndDate.trim() ||
+        settings.groomSideTasyakuranStartDate.trim() ||
+        settings.tasyakuranEndDate;
+      settings.tasyakuranTime = settings.groomSideTasyakuranTime.trim();
+      settings.tasyakuranVenue = settings.groomSideTasyakuranVenue.trim() || settings.tasyakuranVenue;
+      settings.tasyakuranAddress = settings.groomSideTasyakuranAddress.trim() || settings.tasyakuranAddress;
+      settings.tasyakuranMapsUrl = settings.groomSideTasyakuranMapsUrl.trim() || settings.tasyakuranMapsUrl;
+    } else {
+      settings.showTasyakuran = false;
+    }
     if (groomBankAccounts && groomBankAccounts.length > 0) {
       settings.bankAccounts = groomBankAccounts;
       settings.showGroomAccount = settings.groomSideShowAccount;
     }
   }
 
+  const showPhysicalGift = isVerifiedGuest
+    ? isGroomSideScope
+      ? settings.showGroomPhysicalGift !== false
+      : true
+    : false;
+
   const showWishesInPreview = settings.showPublicPreviewWishes !== false;
   const canViewWishes = isVerifiedGuest || showWishesInPreview;
 
+  const clearedGroomSide = {
+    groomSideVenueName: "",
+    groomSideVenueAddress: "",
+    groomSideVenuePlusCode: "",
+    groomSideMapsUrl: "",
+    groomSideMapsEmbed: "",
+    groomSideMapsLatitude: "",
+    groomSideMapsLongitude: "",
+    groomSideAkadTime: "",
+    groomSideResepsiTime: "",
+    groomSideEventDateLabel: "",
+    groomSideBankAccounts: [],
+    groomSideShowAccount: false,
+    groomSideShowTasyakuran: false,
+    groomSideTasyakuranTitle: "",
+    groomSideTasyakuranStartDate: "",
+    groomSideTasyakuranEndDate: "",
+    groomSideTasyakuranTime: "",
+    groomSideTasyakuranVenue: "",
+    groomSideTasyakuranAddress: "",
+    groomSideTasyakuranMapsUrl: "",
+    groomSideTasyakuranMapsLatitude: "",
+    groomSideTasyakuranMapsLongitude: "",
+    groomSideTasyakuranMapsEmbed: "",
+  };
+
   const safeSettings: typeof DEFAULT_WEDDING_SETTINGS = isVerifiedGuest
-    ? verifiedGuest.ownerScope === "groom"
+    ? isGroomSideScope
       ? settings
       : {
           ...settings,
-          groomSideVenueName: "",
-          groomSideVenueAddress: "",
-          groomSideVenuePlusCode: "",
-          groomSideMapsUrl: "",
-          groomSideMapsEmbed: "",
-          groomSideMapsLatitude: "",
-          groomSideMapsLongitude: "",
-          groomSideAkadTime: "",
-          groomSideResepsiTime: "",
-          groomSideEventDateLabel: "",
-          groomSideBankAccounts: [],
+          ...clearedGroomSide,
         }
     : {
         ...settings,
+        ...clearedGroomSide,
         bankAccounts: [],
         ewallets: [],
         giftAddress: { receiver: "", phone: "", address: "" },
@@ -160,17 +193,6 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         mapsLongitude: "",
         tasyakuranAddress: "",
         tasyakuranMapsUrl: "",
-        groomSideVenueName: "",
-        groomSideVenueAddress: "",
-        groomSideVenuePlusCode: "",
-        groomSideMapsUrl: "",
-        groomSideMapsEmbed: "",
-        groomSideMapsLatitude: "",
-        groomSideMapsLongitude: "",
-        groomSideAkadTime: "",
-        groomSideResepsiTime: "",
-        groomSideEventDateLabel: "",
-        groomSideBankAccounts: [],
       };
 
   safeSettings.brideParentAddress = "";
@@ -252,6 +274,7 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         guestToken={null}
         rsvpTicket={rsvpTicket}
         showWishesInPreview={showWishesInPreview}
+        showPhysicalGift={showPhysicalGift}
         fontTheme={settings.fontTheme}
       />
     </>

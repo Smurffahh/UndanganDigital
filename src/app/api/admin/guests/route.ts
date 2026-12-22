@@ -8,6 +8,7 @@ import {
   deleteGuest,
   bulkUpdateGuestStatus,
   bulkDeleteGuests,
+  GuestDuplicateConflictError,
 } from "@/lib/db/store";
 import { normalizePhoneNumber } from "@/lib/phoneUtils";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
@@ -24,6 +25,7 @@ const guestSchema = z
     whatsappNumber: z.string().max(32).optional().nullable(),
     category: z.string().max(50).optional().default("Reguler"),
     ownerScope: z.enum(["couple", "parent", "bride_parent", "groom_parent", "groom"]).optional(),
+    force: z.boolean().optional(),
   })
   .strict();
 
@@ -98,13 +100,25 @@ export async function POST(request: Request) {
       category: parsed.data.category || "Reguler",
       ownerScope,
       createdBy: session.username,
+      force: parsed.data.force === true,
     });
 
     revalidatePath("/");
     revalidatePath("/dashboard");
 
     return NextResponse.json({ success: true, data: newGuest }, { status: 201, headers: NO_CACHE_HEADERS });
-  } catch {
+  } catch (err) {
+    if (err instanceof GuestDuplicateConflictError) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "DUPLICATE_CROSS_SCOPE",
+          error: err.message,
+          conflicts: err.conflicts,
+        },
+        { status: 409, headers: NO_CACHE_HEADERS }
+      );
+    }
     return NextResponse.json({ success: false, error: "Gagal menambahkan tamu" }, { status: 500, headers: NO_CACHE_HEADERS });
   }
 }

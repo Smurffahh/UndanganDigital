@@ -23,7 +23,7 @@ interface GuestQueueModalProps {
   isSending: boolean;
   onSendCurrent: () => void;
   onSkipCurrent: () => void;
-  renderMessage: (name: string, token?: string | null) => string;
+  renderMessage: (name: string, token?: string | null, ownerScope?: string | null) => string;
   errorMessage?: string | null;
   onRetry?: () => void;
 }
@@ -47,7 +47,7 @@ export function GuestQueueModal({
 
   if (!isOpen || !currentGuest) return null;
 
-  const messagePreview = renderMessage(currentGuest.name, currentGuest.slugQuery);
+  const messagePreview = renderMessage(currentGuest.name, currentGuest.slugQuery, currentGuest.ownerScope);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>

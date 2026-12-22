@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Calendar, CreditCard, MapPin, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
+import { Calendar, CreditCard, Gift, MapPin, Plus, RotateCcw, Save, Search, Trash2 } from "lucide-react";
 import type { WeddingSettingsData } from "@/lib/db/store";
 import { normalizeUrlOrPath, isValidUrlOrLocalPath } from "@/lib/urlUtils";
 import { Button } from "@/components/ui/button";
@@ -21,32 +21,36 @@ interface BankItem {
 }
 
 interface GroomOverrideState {
-  groomSideVenueName: string;
-  groomSideVenueAddress: string;
-  groomSideVenuePlusCode: string;
-  groomSideMapsUrl: string;
-  groomSideMapsEmbed: string;
-  groomSideMapsLatitude: string;
-  groomSideMapsLongitude: string;
-  groomSideAkadTime: string;
-  groomSideResepsiTime: string;
-  groomSideEventDateLabel: string;
+  groomSideShowTasyakuran: boolean;
+  groomSideTasyakuranTitle: string;
+  groomSideTasyakuranStartDate: string;
+  groomSideTasyakuranEndDate: string;
+  groomSideTasyakuranTime: string;
+  groomSideTasyakuranVenue: string;
+  groomSideTasyakuranAddress: string;
+  groomSideTasyakuranMapsUrl: string;
+  groomSideTasyakuranMapsEmbed: string;
+  groomSideTasyakuranMapsLatitude: string;
+  groomSideTasyakuranMapsLongitude: string;
+  showGroomPhysicalGift: boolean;
   groomSideShowAccount: boolean;
   groomSideBankAccounts: BankItem[];
 }
 
 function extractGroomOverride(settings: WeddingSettingsData): GroomOverrideState {
   return {
-    groomSideVenueName: settings.groomSideVenueName || "",
-    groomSideVenueAddress: settings.groomSideVenueAddress || "",
-    groomSideVenuePlusCode: settings.groomSideVenuePlusCode || "",
-    groomSideMapsUrl: settings.groomSideMapsUrl || "",
-    groomSideMapsEmbed: settings.groomSideMapsEmbed || "",
-    groomSideMapsLatitude: settings.groomSideMapsLatitude || "",
-    groomSideMapsLongitude: settings.groomSideMapsLongitude || "",
-    groomSideAkadTime: settings.groomSideAkadTime || "",
-    groomSideResepsiTime: settings.groomSideResepsiTime || "",
-    groomSideEventDateLabel: settings.groomSideEventDateLabel || "",
+    groomSideShowTasyakuran: settings.groomSideShowTasyakuran === true,
+    groomSideTasyakuranTitle: settings.groomSideTasyakuranTitle || "",
+    groomSideTasyakuranStartDate: settings.groomSideTasyakuranStartDate || "",
+    groomSideTasyakuranEndDate: settings.groomSideTasyakuranEndDate || "",
+    groomSideTasyakuranTime: settings.groomSideTasyakuranTime || "",
+    groomSideTasyakuranVenue: settings.groomSideTasyakuranVenue || "",
+    groomSideTasyakuranAddress: settings.groomSideTasyakuranAddress || "",
+    groomSideTasyakuranMapsUrl: settings.groomSideTasyakuranMapsUrl || "",
+    groomSideTasyakuranMapsEmbed: settings.groomSideTasyakuranMapsEmbed || "",
+    groomSideTasyakuranMapsLatitude: settings.groomSideTasyakuranMapsLatitude || "",
+    groomSideTasyakuranMapsLongitude: settings.groomSideTasyakuranMapsLongitude || "",
+    showGroomPhysicalGift: settings.showGroomPhysicalGift !== false,
     groomSideShowAccount: settings.groomSideShowAccount !== false,
     groomSideBankAccounts: Array.isArray(settings.groomSideBankAccounts)
       ? settings.groomSideBankAccounts.map((item) => ({ ...item }))
@@ -80,7 +84,7 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
   };
 
   const handleResolveMaps = async () => {
-    const rawUrl = draft.groomSideMapsUrl;
+    const rawUrl = draft.groomSideTasyakuranMapsUrl;
     if (!rawUrl || !rawUrl.trim()) {
       toast.error("Masukkan tautan Google Maps terlebih dahulu.");
       return;
@@ -99,9 +103,9 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
       }
       setDraft((prev) => ({
         ...prev,
-        groomSideMapsLatitude: data.data.latitude ?? prev.groomSideMapsLatitude,
-        groomSideMapsLongitude: data.data.longitude ?? prev.groomSideMapsLongitude,
-        groomSideMapsEmbed: data.data.embedUrl ?? prev.groomSideMapsEmbed,
+        groomSideTasyakuranMapsLatitude: data.data.latitude ?? prev.groomSideTasyakuranMapsLatitude,
+        groomSideTasyakuranMapsLongitude: data.data.longitude ?? prev.groomSideTasyakuranMapsLongitude,
+        groomSideTasyakuranMapsEmbed: data.data.embedUrl ?? prev.groomSideTasyakuranMapsEmbed,
       }));
       if (data.data.latitude && data.data.longitude) {
         toast.success(
@@ -121,8 +125,8 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
     e.preventDefault();
     if (!isDirty) return;
 
-    const normalizedMapsUrl = draft.groomSideMapsUrl
-      ? normalizeUrlOrPath(draft.groomSideMapsUrl, "maps")
+    const normalizedMapsUrl = draft.groomSideTasyakuranMapsUrl
+      ? normalizeUrlOrPath(draft.groomSideTasyakuranMapsUrl, "maps")
       : "";
     if (normalizedMapsUrl && !isValidUrlOrLocalPath(normalizedMapsUrl)) {
       toast.error("Format tautan Google Maps tidak valid.");
@@ -137,7 +141,7 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
         number: item.number || "",
         holder: item.holder || "",
       })),
-      groomSideMapsUrl: normalizedMapsUrl,
+      groomSideTasyakuranMapsUrl: normalizedMapsUrl,
     };
 
     setIsSaving(true);
@@ -198,7 +202,8 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
     <form onSubmit={handleSave} className="space-y-6">
       <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
         Anda masuk sebagai <strong>Pihak Pria</strong>. Isian di halaman ini hanya berlaku untuk tamu
-        yang diundang oleh pihak pria dan tidak mengubah data undangan utama mempelai wanita.
+        yang diundang oleh pihak pria. Acara <strong>Akad Nikah & Resepsi</strong> selalu mengikuti
+        data mempelai wanita dan tidak dapat diubah dari sini.
       </div>
 
       <Tabs value={subTab} onValueChange={(val) => setSubTab(val as "jadwal" | "amplop")} className="w-full">
@@ -207,7 +212,7 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
             <TabsList className="p-1 bg-slate-100 rounded-xl h-auto">
               <TabsTrigger value="jadwal" className="min-h-11 px-3.5 gap-1.5 text-xs font-medium">
                 <Calendar className="h-3.5 w-3.5 shrink-0" />
-                <span>Jadwal &amp; Lokasi Pria</span>
+                <span>Tasyakuran Pihak Pria</span>
               </TabsTrigger>
               <TabsTrigger value="amplop" className="min-h-11 px-3.5 gap-1.5 text-xs font-medium">
                 <CreditCard className="h-3.5 w-3.5 shrink-0" />
@@ -256,165 +261,201 @@ export function GroomEventModule({ settings, onSettingsChange }: GroomEventModul
               <div className="flex items-center gap-2">
                 <Calendar className="h-4 w-4 text-[#6B1222]" />
                 <CardTitle className="text-base font-bold text-slate-900">
-                  Judul &amp; Sesi Acara Pihak Pria
+                  Tasyakuran Pihak Pria
                 </CardTitle>
               </div>
               <CardDescription>
-                Kosongkan isian untuk memakai jadwal acara utama. Isian ini menimpa teks jadwal pada
-                undangan tamu pihak pria.
+                Acara tasyakuran khusus tamu pihak pria. Jika dimatikan, tamu pihak pria hanya melihat
+                Akad Nikah & Resepsi dari mempelai wanita.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div>
-                <Label htmlFor="groomSideEventDateLabel">Label tanggal tampilan</Label>
-                <Input
-                  id="groomSideEventDateLabel"
-                  value={draft.groomSideEventDateLabel}
-                  onChange={(e) => setField("groomSideEventDateLabel", e.target.value)}
-                  placeholder="Minggu, 3 Januari 2027"
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 cursor-pointer w-fit">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-[#6B1222] focus:ring-[#6B1222]"
+                  checked={draft.groomSideShowTasyakuran}
+                  onChange={(e) => setField("groomSideShowTasyakuran", e.target.checked)}
                 />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="groomSideAkadTime">Waktu akad nikah</Label>
-                  <Input
-                    id="groomSideAkadTime"
-                    value={draft.groomSideAkadTime}
-                    onChange={(e) => setField("groomSideAkadTime", e.target.value)}
-                    placeholder="Pukul 08.00 – 10.00 WIB"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="groomSideResepsiTime">Waktu resepsi pernikahan</Label>
-                  <Input
-                    id="groomSideResepsiTime"
-                    value={draft.groomSideResepsiTime}
-                    onChange={(e) => setField("groomSideResepsiTime", e.target.value)}
-                    placeholder="Pukul 11.00 – 14.00 WIB"
-                  />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                <span className="text-xs font-medium text-slate-700">
+                  Tampilkan acara Tasyakuran Pihak Pria pada undangan tamu pria
+                </span>
+              </label>
 
-          <Card className="border-slate-200/80 shadow-xs">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[#6B1222]" />
-                <CardTitle className="text-base font-bold text-slate-900">
-                  Lokasi Acara Pihak Pria
-                </CardTitle>
-              </div>
-              <CardDescription>
-                Nama gedung, alamat lengkap, dan tautan Google Maps khusus tamu pihak pria.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="groomSideVenueName">Nama gedung / lokasi</Label>
-                  <Input
-                    id="groomSideVenueName"
-                    value={draft.groomSideVenueName}
-                    onChange={(e) => setField("groomSideVenueName", e.target.value)}
-                    placeholder="Gedung / lokasi acara pihak pria"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="groomSideVenuePlusCode">Plus Code / Patokan</Label>
-                  <Input
-                    id="groomSideVenuePlusCode"
-                    value={draft.groomSideVenuePlusCode}
-                    onChange={(e) => setField("groomSideVenuePlusCode", e.target.value)}
-                    placeholder="PGR3+8V Purwokerto"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <Label htmlFor="groomSideVenueAddress">Alamat lengkap</Label>
-                <Textarea
-                  id="groomSideVenueAddress"
-                  value={draft.groomSideVenueAddress}
-                  onChange={(e) => setField("groomSideVenueAddress", e.target.value)}
-                  placeholder="Jl. ..."
-                  className="min-h-[70px]"
-                />
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3">
-                <div>
-                  <Label htmlFor="groomSideMapsUrl">Tautan Google Maps</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="groomSideMapsUrl"
-                      value={draft.groomSideMapsUrl}
-                      onChange={(e) => setField("groomSideMapsUrl", e.target.value)}
-                      placeholder="https://maps.app.goo.gl/..."
-                      className="bg-white"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleResolveMaps}
-                      isLoading={isResolvingMaps}
-                      className="shrink-0 text-xs"
-                    >
-                      <Search className="h-3.5 w-3.5" />
-                      <span>Ekstrak koordinat</span>
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {draft.groomSideShowTasyakuran && (
+                <>
                   <div>
-                    <Label htmlFor="groomSideMapsLatitude" className="text-[11px] text-slate-600">
-                      Latitude
-                    </Label>
+                    <Label htmlFor="groomSideTasyakuranTitle">Judul acara</Label>
                     <Input
-                      id="groomSideMapsLatitude"
-                      value={draft.groomSideMapsLatitude}
-                      onChange={(e) => setField("groomSideMapsLatitude", e.target.value)}
-                      placeholder="-7.310076"
-                      className="bg-white font-mono text-xs h-9"
+                      id="groomSideTasyakuranTitle"
+                      value={draft.groomSideTasyakuranTitle}
+                      onChange={(e) => setField("groomSideTasyakuranTitle", e.target.value)}
+                      placeholder="Tasyakuran Pihak Pria"
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="groomSideMapsLongitude" className="text-[11px] text-slate-600">
-                      Longitude
-                    </Label>
-                    <Input
-                      id="groomSideMapsLongitude"
-                      value={draft.groomSideMapsLongitude}
-                      onChange={(e) => setField("groomSideMapsLongitude", e.target.value)}
-                      placeholder="109.296186"
-                      className="bg-white font-mono text-xs h-9"
-                    />
-                  </div>
-                </div>
-
-                {draft.groomSideMapsEmbed && (
-                  <div className="pt-2">
-                    <Label className="text-[11px] text-slate-600 mb-1.5 block">Pratinjau peta sematan</Label>
-                    <div className="aspect-[16/9] max-h-[200px] w-full rounded-xl overflow-hidden border border-slate-200">
-                      <iframe
-                        src={draft.groomSideMapsEmbed}
-                        width="100%"
-                        height="100%"
-                        style={{ border: 0 }}
-                        allowFullScreen
-                        loading="lazy"
-                        title="Pratinjau Google Maps Pihak Pria"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <Label htmlFor="groomSideTasyakuranStartDate">Tanggal mulai</Label>
+                      <Input
+                        id="groomSideTasyakuranStartDate"
+                        value={draft.groomSideTasyakuranStartDate}
+                        onChange={(e) => setField("groomSideTasyakuranStartDate", e.target.value)}
+                        placeholder="Sabtu, 2 Januari 2027"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="groomSideTasyakuranEndDate">Tanggal selesai (opsional)</Label>
+                      <Input
+                        id="groomSideTasyakuranEndDate"
+                        value={draft.groomSideTasyakuranEndDate}
+                        onChange={(e) => setField("groomSideTasyakuranEndDate", e.target.value)}
+                        placeholder="Minggu, 3 Januari 2027"
                       />
                     </div>
                   </div>
-                )}
+                  <div>
+                    <Label htmlFor="groomSideTasyakuranTime">Waktu acara</Label>
+                    <Input
+                      id="groomSideTasyakuranTime"
+                      value={draft.groomSideTasyakuranTime}
+                      onChange={(e) => setField("groomSideTasyakuranTime", e.target.value)}
+                      placeholder="Pukul 09.00 – 13.00 WIB"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="groomSideTasyakuranVenue">Nama gedung / lokasi</Label>
+                    <Input
+                      id="groomSideTasyakuranVenue"
+                      value={draft.groomSideTasyakuranVenue}
+                      onChange={(e) => setField("groomSideTasyakuranVenue", e.target.value)}
+                      placeholder="Gedung / lokasi tasyakuran pihak pria"
+                    />
+                  </div>
+
+                  <div>
+                    <Label htmlFor="groomSideTasyakuranAddress">Alamat lengkap</Label>
+                    <Textarea
+                      id="groomSideTasyakuranAddress"
+                      value={draft.groomSideTasyakuranAddress}
+                      onChange={(e) => setField("groomSideTasyakuranAddress", e.target.value)}
+                      placeholder="Jl. ..."
+                      className="min-h-[70px]"
+                    />
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3">
+                    <div>
+                      <Label htmlFor="groomSideTasyakuranMapsUrl">Tautan Google Maps</Label>
+                      <div className="flex gap-2">
+                        <Input
+                          id="groomSideTasyakuranMapsUrl"
+                          value={draft.groomSideTasyakuranMapsUrl}
+                          onChange={(e) => setField("groomSideTasyakuranMapsUrl", e.target.value)}
+                          placeholder="https://maps.app.goo.gl/..."
+                          className="bg-white"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleResolveMaps}
+                          isLoading={isResolvingMaps}
+                          className="shrink-0 text-xs"
+                        >
+                          <Search className="h-3.5 w-3.5" />
+                          <span>Ekstrak koordinat</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                      <div>
+                        <Label htmlFor="groomSideTasyakuranMapsLatitude" className="text-[11px] text-slate-600">
+                          Latitude
+                        </Label>
+                        <Input
+                          id="groomSideTasyakuranMapsLatitude"
+                          value={draft.groomSideTasyakuranMapsLatitude}
+                          onChange={(e) => setField("groomSideTasyakuranMapsLatitude", e.target.value)}
+                          placeholder="-7.310076"
+                          className="bg-white font-mono text-xs h-9"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="groomSideTasyakuranMapsLongitude" className="text-[11px] text-slate-600">
+                          Longitude
+                        </Label>
+                        <Input
+                          id="groomSideTasyakuranMapsLongitude"
+                          value={draft.groomSideTasyakuranMapsLongitude}
+                          onChange={(e) => setField("groomSideTasyakuranMapsLongitude", e.target.value)}
+                          placeholder="109.296186"
+                          className="bg-white font-mono text-xs h-9"
+                        />
+                      </div>
+                    </div>
+
+                    {draft.groomSideTasyakuranMapsEmbed && (
+                      <div className="pt-2">
+                        <Label className="text-[11px] text-slate-600 mb-1.5 block">Pratinjau peta sematan</Label>
+                        <div className="aspect-[16/9] max-h-[200px] w-full rounded-xl overflow-hidden border border-slate-200">
+                          <iframe
+                            src={draft.groomSideTasyakuranMapsEmbed}
+                            width="100%"
+                            height="100%"
+                            style={{ border: 0 }}
+                            allowFullScreen
+                            loading="lazy"
+                            title="Pratinjau Google Maps Tasyakuran Pihak Pria"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              <div className="rounded-xl bg-slate-50 border border-slate-200/90 px-4 py-3 text-xs text-slate-600">
+                <MapPin className="h-3.5 w-3.5 inline mr-1.5 -mt-0.5 text-[#6B1222]" />
+                Acara <strong>Akad Nikah</strong> dan <strong>Resepsi</strong> pada undangan tamu pihak
+                pria selalu memakai tanggal, alamat, dan petunjuk arah dari mempelai wanita.
               </div>
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="amplop" className="mt-5 space-y-6">
+          <Card className="border-slate-200/80 shadow-xs">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Gift className="h-4 w-4 text-[#6B1222]" />
+                <CardTitle className="text-base font-bold text-slate-900">
+                  Kado Fisik Pihak Pria
+                </CardTitle>
+              </div>
+              <CardDescription>
+                Atur tampilan kartu kirim kado fisik pada undangan tamu pihak pria.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 cursor-pointer w-fit">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-slate-300 text-[#6B1222] focus:ring-[#6B1222]"
+                  checked={draft.showGroomPhysicalGift}
+                  onChange={(e) => setField("showGroomPhysicalGift", e.target.checked)}
+                />
+                <span className="text-xs font-medium text-slate-700">
+                  Aktifkan Kirim Kado Fisik pada undangan tamu pria
+                </span>
+              </label>
+              <p className="text-[11px] text-slate-500">
+                Jika dimatikan, kartu kirim kado fisik disembunyikan dari undangan tamu pihak pria.
+                Tamu pihak wanita tetap memakai pengaturan amplop utama.
+              </p>
+            </CardContent>
+          </Card>
+
           <Card className="border-slate-200/80 shadow-xs">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">

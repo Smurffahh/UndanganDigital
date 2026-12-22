@@ -32,7 +32,8 @@ import {
   exportGuestsToExcel,
   exportGuestsToCsv,
   DEFAULT_COUPLE_WA_TEMPLATE,
-  DEFAULT_PARENT_WA_TEMPLATE,
+  DEFAULT_BRIDE_PARENT_WA_TEMPLATE,
+  DEFAULT_GROOM_PARENT_WA_TEMPLATE,
   getDefaultWaTemplate,
   renderWaMessage,
 } from "@/lib/guestTemplate";
@@ -154,11 +155,8 @@ export function GuestManagementModule({
   const effectiveScope = isParent ? currentUser?.guestScope || "bride_parent" : undefined;
 
   const [template, setTemplate] = useState<string>(() => {
-    if (isParent) {
-      return currentUser?.waTemplate || DEFAULT_PARENT_WA_TEMPLATE;
-    }
-    if (isGroom) {
-      return currentUser?.waTemplate || DEFAULT_COUPLE_WA_TEMPLATE;
+    if (isParent || isGroom) {
+      return currentUser?.waTemplate || getDefaultWaTemplate(currentUser?.role, undefined, currentUser?.guestScope);
     }
     return currentUser?.waTemplate || settings.waMessageTemplate || DEFAULT_COUPLE_WA_TEMPLATE;
   });
@@ -297,7 +295,7 @@ export function GuestManagementModule({
   };
 
   const handleResetTemplate = () => {
-    const defaultTpl = isParent ? DEFAULT_PARENT_WA_TEMPLATE : DEFAULT_COUPLE_WA_TEMPLATE;
+    const defaultTpl = getDefaultWaTemplate(currentUser?.role, undefined, currentUser?.guestScope);
     setTemplate(defaultTpl);
     toast.success("Template dikembalikan ke format standar.");
   };
@@ -307,9 +305,22 @@ export function GuestManagementModule({
       ? window.location.origin
       : "https://www.fauzansinta.my.id";
 
-  const renderMessageForGuest = (guestName: string, guestToken?: string | null) => {
+  const renderMessageForGuest = (
+    guestName: string,
+    guestToken?: string | null,
+    guestScope?: string | null
+  ) => {
+    const isAdmin = !isParent && !isGroom;
+    const normalizedGuestScope = guestScope?.trim() || null;
+    const effectiveTemplate = isAdmin
+      ? normalizedGuestScope === "bride_parent"
+        ? DEFAULT_BRIDE_PARENT_WA_TEMPLATE
+        : normalizedGuestScope === "groom_parent"
+        ? DEFAULT_GROOM_PARENT_WA_TEMPLATE
+        : template
+      : template;
     return renderWaMessage({
-      template,
+      template: effectiveTemplate,
       guestName,
       guestToken,
       baseUrl,
@@ -320,11 +331,20 @@ export function GuestManagementModule({
       venueAddress: settings.venueAddress,
       displayName: currentUser?.displayName,
       role: currentUser?.role,
+      guestScope: isAdmin ? normalizedGuestScope : currentUser?.guestScope,
     });
   };
 
-  const handleCreateGuest = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [pendingConflict, setPendingConflict] = useState<{
+    title: string;
+    message: string;
+    details: string[];
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [isResolvingConflict, setIsResolvingConflict] = useState(false);
+
+  const submitCreateGuest = async (force: boolean) => {
     const cleanName = newName.trim();
     if (!cleanName || cleanName.length < 2) {
       toast.error("Nama tamu wajib diisi (minimal 2 karakter).");
@@ -350,10 +370,30 @@ export function GuestManagementModule({
           whatsappNumber: formattedPhone,
           category: newCategory.trim() || "Reguler",
           ownerScope: isParent ? effectiveScope : isGroom ? "groom" : newOwnerScope,
+          force,
         }),
       });
 
       const data = await res.json();
+      if (res.status === 409 && data?.code === "DUPLICATE_CROSS_SCOPE") {
+        const conflicts: Array<{ name?: string; scopeLabel?: string; matchedBy?: string[] }> =
+          Array.isArray(data.conflicts) ? data.conflicts : [];
+        setPendingConflict({
+          title: "Data tamu sudah terdaftar di role lain",
+          message:
+            data.error ||
+            "Nama atau nomor HP tamu ini sudah terdaftar di role lain. Pindahkan data ke role yang dipilih?",
+          details: conflicts.map((c) => {
+            const basis = (c.matchedBy || [])
+              .map((m) => (m === "phone" ? "nomor HP" : "nama"))
+              .join(" & ");
+            return `${c.name || cleanName} — terdaftar di ${c.scopeLabel || "role lain"}${basis ? ` (cocok: ${basis})` : ""}`;
+          }),
+          confirmLabel: "Pindahkan & Tautkan Ulang",
+          onConfirm: () => submitCreateGuest(true),
+        });
+        return;
+      }
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Gagal menambahkan tamu.");
       }
@@ -371,6 +411,11 @@ export function GuestManagementModule({
     }
   };
 
+  const handleCreateGuest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCreateGuest(false);
+  };
+
   const handleSendWhatsApp = async (guest: GuestData) => {
     if (!guest.whatsappNumber) {
       toast.error(`Tamu "${guest.name}" tidak memiliki nomor WhatsApp.`);
@@ -381,7 +426,7 @@ export function GuestManagementModule({
 
     try {
       const slug = guest.slugQuery || formatGuestSlug(guest.name);
-      const message = renderMessageForGuest(guest.name, slug);
+      const message = renderMessageForGuest(guest.name, slug, guest.ownerScope);
       const isMobile =
         typeof navigator !== "undefined" &&
         /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -552,7 +597,7 @@ export function GuestManagementModule({
     setIsQueueSending(true);
     try {
       const slug = currentGuest.slugQuery || formatGuestSlug(currentGuest.name);
-      const message = renderMessageForGuest(currentGuest.name, slug);
+      const message = renderMessageForGuest(currentGuest.name, slug, currentGuest.ownerScope);
       const phone = normalizePhoneNumber(currentGuest.whatsappNumber) || currentGuest.whatsappNumber;
       const isMobile =
         typeof navigator !== "undefined" &&
@@ -735,43 +780,93 @@ export function GuestManagementModule({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const finalizeImportSuccess = async (data: any, fallbackCount: number, withPhone: number, noPhone: number) => {
+    const guestsRes = await fetch("/api/admin/guests", { cache: "no-store" });
+    const guestsData = await guestsRes.json();
+    if (guestsData.success) {
+      onGuestsChange(guestsData.data);
+    }
+    const importedCount = Number(data.count ?? fallbackCount);
+    const withPhoneCount = Number(data.withPhone ?? withPhone);
+    const noPhoneCount = Number(data.noPhone ?? noPhone);
+    if (noPhoneCount > 0) {
+      toast.success(`${importedCount} tamu diimpor (${withPhoneCount} dengan nomor WA, ${noPhoneCount} tanpa nomor WA).`);
+    } else {
+      toast.success(`${importedCount} tamu berhasil diimpor beserta nomor WhatsApp.`);
+    }
+  };
+
+  const submitImportBatch = async (
+    payloadGuests: any[],
+    targetScope: string,
+    force: boolean,
+    fallback: { count: number; withPhone: number; noPhone: number },
+    onDone?: () => void
+  ) => {
+    const res = await fetch("/api/admin/guests/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        guests: payloadGuests,
+        ownerScope: targetScope,
+        force,
+      }),
+    });
+    const data = await res.json();
+    if (res.status === 409 && data?.code === "DUPLICATE_CROSS_SCOPE") {
+      const duplicates: Array<{
+        rowNumber?: number;
+        name?: string;
+        conflictScopeLabel?: string;
+        matchedBy?: string[];
+      }> = Array.isArray(data.duplicates)
+        ? data.duplicates
+        : Array.isArray(data.conflicts)
+        ? data.conflicts
+        : [];
+      setPendingConflict({
+        title: "Sebagian data sudah terdaftar di role lain",
+        message:
+          data.error ||
+          "Beberapa baris sudah terdaftar di role lain. Pindahkan data tersebut ke role yang dipilih?",
+        details: duplicates.slice(0, 12).map((d) => {
+          const basis = (d.matchedBy || [])
+            .map((m) => (m === "phone" ? "nomor HP" : "nama"))
+            .join(" & ");
+          return `Baris ${d.rowNumber ?? "-"}: ${d.name || "-"} — terdaftar di ${d.conflictScopeLabel || "role lain"}${basis ? ` (cocok: ${basis})` : ""}`;
+        }),
+        confirmLabel: "Pindahkan & impor",
+        onConfirm: () => submitImportBatch(payloadGuests, targetScope, true, fallback, onDone),
+      });
+      return;
+    }
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || "Gagal mengimpor data tamu.");
+    }
+    await finalizeImportSuccess(data, fallback.count, fallback.withPhone, fallback.noPhone);
+    onDone?.();
+  };
+
   const confirmImportValidGuests = async () => {
     if (!validationResult || validationResult.validGuests.length === 0) return;
 
     setIsImportingValid(true);
     try {
-      const targetScope = isParent ? effectiveScope : isGroom ? "groom" : inviteFormat;
-
-      const res = await fetch("/api/admin/guests/import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          guests: validationResult.validGuests,
-          ownerScope: targetScope,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Gagal mengimpor data tamu.");
-      }
-
-      const guestsRes = await fetch("/api/admin/guests", { cache: "no-store" });
-      const guestsData = await guestsRes.json();
-      if (guestsData.success) {
-        onGuestsChange(guestsData.data);
-      }
-      setIsStagingModalOpen(false);
-      setValidationResult(null);
-
-      const importedCount = Number(data.count ?? validationResult.validGuests.length);
-      const withPhone = Number(data.withPhone ?? validationResult.withPhoneCount);
-      const noPhone = Number(data.noPhone ?? validationResult.withoutPhoneCount);
-
-      if (noPhone > 0) {
-        toast.success(`${importedCount} tamu diimpor (${withPhone} dengan nomor WA, ${noPhone} tanpa nomor WA).`);
-      } else {
-        toast.success(`${importedCount} tamu berhasil diimpor beserta nomor WhatsApp.`);
-      }
+      const targetScope = isParent ? effectiveScope || "bride_parent" : isGroom ? "groom" : inviteFormat;
+      await submitImportBatch(
+        validationResult.validGuests,
+        targetScope,
+        false,
+        {
+          count: validationResult.validGuests.length,
+          withPhone: validationResult.withPhoneCount,
+          noPhone: validationResult.withoutPhoneCount,
+        },
+        () => {
+          setIsStagingModalOpen(false);
+          setValidationResult(null);
+        }
+      );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal mengimpor tamu.");
     } finally {
@@ -792,32 +887,18 @@ export function GuestManagementModule({
       whatsappNumber: item.normalizedPhone,
       category: category.trim() || "Reguler",
     }));
+    const withPhone = payloadGuests.filter((g) => Boolean(g.whatsappNumber)).length;
+    const noPhone = payloadGuests.length - withPhone;
 
-    const res = await fetch("/api/admin/guests/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        guests: payloadGuests,
-        ownerScope: isParent ? effectiveScope : isGroom ? "groom" : newOwnerScope,
-      }),
-    });
-
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      throw new Error(data.error || "Gagal menambahkan tamu.");
-    }
-
-    const guestsRes = await fetch("/api/admin/guests", { cache: "no-store" });
-    const guestsData = await guestsRes.json();
-    if (guestsData.success) {
-      onGuestsChange(guestsData.data);
-    }
-    const withPhone = Number(data.withPhone ?? 0);
-    const noPhone = Number(data.noPhone ?? 0);
-    if (noPhone > 0) {
-      toast.success(`${payloadGuests.length} tamu ditambahkan (${withPhone} dengan nomor WA, ${noPhone} tanpa nomor WA).`);
-    } else {
-      toast.success(`${payloadGuests.length} tamu berhasil ditambahkan beserta nomor WhatsApp.`);
+    try {
+      await submitImportBatch(
+        payloadGuests,
+        isParent ? effectiveScope || "bride_parent" : isGroom ? "groom" : newOwnerScope,
+        false,
+        { count: payloadGuests.length, withPhone, noPhone }
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menambahkan tamu.");
     }
   };
 
@@ -1330,6 +1411,44 @@ export function GuestManagementModule({
               className="bg-rose-600 hover:bg-rose-700 text-white"
             >
               {isDeletingSingle ? "Menghapus..." : "Hapus tamu"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={Boolean(pendingConflict)} onOpenChange={(open) => !open && !isResolvingConflict && setPendingConflict(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingConflict?.title || "Konfirmasi pemindahan data"}</AlertDialogTitle>
+            <AlertDialogDescription>{pendingConflict?.message}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {pendingConflict && pendingConflict.details.length > 0 && (
+            <ul className="text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1 max-h-40 overflow-y-auto">
+              {pendingConflict.details.map((line, idx) => (
+                <li key={idx}>{line}</li>
+              ))}
+            </ul>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isResolvingConflict}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isResolvingConflict}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!pendingConflict) return;
+                setIsResolvingConflict(true);
+                try {
+                  await pendingConflict.onConfirm();
+                  setPendingConflict(null);
+                } catch (err: unknown) {
+                  toast.error(err instanceof Error ? err.message : "Gagal memproses data tamu.");
+                } finally {
+                  setIsResolvingConflict(false);
+                }
+              }}
+              className="bg-[#6B1222] hover:bg-[#520D1A] text-white"
+            >
+              {isResolvingConflict ? "Memproses..." : pendingConflict?.confirmLabel || "Lanjutkan"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

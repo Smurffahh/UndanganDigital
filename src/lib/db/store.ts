@@ -15,7 +15,7 @@ import {
 } from "../crypto";
 import { formatGuestSlug } from "../guestUtils";
 import { normalizeFontTheme } from "../fontThemes";
-import { normalizeOwnerScope, scopeDbValues } from "../scopes";
+import { normalizeOwnerScope, scopeDbValues, scopeLabel } from "../scopes";
 
 export type WeddingSettingsData = typeof DEFAULT_WEDDING_SETTINGS;
 export type GalleryPhotoData = typeof DEFAULT_GALLERY_PHOTOS[number];
@@ -260,6 +260,18 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     groomSideEventDateLabel: strOrFallback(row.groomSideEventDateLabel, ""),
     groomSideBankAccounts,
     groomSideShowAccount: boolOrFallback(row.groomSideShowAccount, true),
+    showGroomPhysicalGift: boolOrFallback(row.showGroomPhysicalGift, true),
+    groomSideShowTasyakuran: boolOrFallback(row.groomSideShowTasyakuran, false),
+    groomSideTasyakuranTitle: strOrFallback(row.groomSideTasyakuranTitle, ""),
+    groomSideTasyakuranStartDate: strOrFallback(row.groomSideTasyakuranStartDate, ""),
+    groomSideTasyakuranEndDate: strOrFallback(row.groomSideTasyakuranEndDate, ""),
+    groomSideTasyakuranTime: strOrFallback(row.groomSideTasyakuranTime, ""),
+    groomSideTasyakuranVenue: strOrFallback(row.groomSideTasyakuranVenue, ""),
+    groomSideTasyakuranAddress: strOrFallback(row.groomSideTasyakuranAddress, ""),
+    groomSideTasyakuranMapsUrl: strOrFallback(row.groomSideTasyakuranMapsUrl, ""),
+    groomSideTasyakuranMapsLatitude: strOrFallback(row.groomSideTasyakuranMapsLatitude, ""),
+    groomSideTasyakuranMapsLongitude: strOrFallback(row.groomSideTasyakuranMapsLongitude, ""),
+    groomSideTasyakuranMapsEmbed: strOrFallback(row.groomSideTasyakuranMapsEmbed, ""),
     brideParentAddress: strOrFallback(row.brideParentAddress, ""),
     brideParentBankAccounts,
     brideParentWaSenderLabel: strOrFallback(row.brideParentWaSenderLabel, ""),
@@ -435,6 +447,18 @@ async function ensureSettingsColumns() {
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_event_date_label VARCHAR(100) DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_bank_accounts TEXT`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_show_account BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_groom_physical_gift BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_show_tasyakuran BOOLEAN NOT NULL DEFAULT false`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_title VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_start_date VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_end_date VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_time VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_venue VARCHAR(255) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_address TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_maps_url TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_maps_latitude VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_maps_longitude VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_tasyakuran_maps_embed TEXT DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_address TEXT DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_bank_accounts TEXT`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_wa_sender_label VARCHAR(120) DEFAULT ''`;
@@ -779,6 +803,100 @@ export async function getGuests(scope?: string): Promise<GuestData[]> {
   return list;
 }
 
+export interface GuestDuplicateConflict {
+  id: number;
+  name: string;
+  ownerScope: string;
+  scopeLabel: string;
+  matchedBy: Array<"name" | "phone">;
+}
+
+export class GuestDuplicateConflictError extends Error {
+  conflicts: GuestDuplicateConflict[];
+  constructor(conflicts: GuestDuplicateConflict[]) {
+    const first = conflicts[0];
+    super(
+      `Nama atau nomor HP sudah terdaftar di ${first.scopeLabel}. Konfirmasi pemindahan data untuk melanjutkan.`
+    );
+    this.name = "GuestDuplicateConflictError";
+    this.conflicts = conflicts;
+  }
+}
+
+export async function findGuestConflicts(input: {
+  name?: string | null;
+  whatsappNumber?: string | null;
+  ownerScope: string;
+  excludeId?: number;
+}): Promise<GuestDuplicateConflict[]> {
+  const cleanName = input.name?.trim() || "";
+  const cleanPhone = input.whatsappNumber?.trim() || "";
+  const nameBindex = cleanName ? createBlindIndex(cleanName) : null;
+  const waBindex = cleanPhone ? createPhoneBlindIndex(cleanPhone) : null;
+  if (!nameBindex && !waBindex) return [];
+
+  const targetScope = normalizeOwnerScope(input.ownerScope);
+  const allowedTarget = new Set(scopeDbValues(targetScope));
+  const conflicts: GuestDuplicateConflict[] = [];
+
+  const classify = (row: {
+    id: number;
+    name: string;
+    ownerScope: string;
+    nameBindex?: string | null;
+    waBindex?: string | null;
+  }): GuestDuplicateConflict | null => {
+    if (input.excludeId && row.id === input.excludeId) return null;
+    const rowScope = normalizeOwnerScope(row.ownerScope || "couple");
+    if (allowedTarget.has(rowScope) || allowedTarget.has(row.ownerScope || "")) return null;
+    const matchedBy: Array<"name" | "phone"> = [];
+    if (nameBindex && row.nameBindex && row.nameBindex === nameBindex) matchedBy.push("name");
+    if (waBindex && row.waBindex && row.waBindex === waBindex) matchedBy.push("phone");
+    if (matchedBy.length === 0) return null;
+    return {
+      id: row.id,
+      name: decryptField(row.name),
+      ownerScope: rowScope,
+      scopeLabel: scopeLabel(rowScope),
+      matchedBy,
+    };
+  };
+
+  const db = getPostgresDb();
+  if (db) {
+    try {
+      const conditions = [];
+      if (nameBindex) conditions.push(eq(schema.guests.nameBindex, nameBindex));
+      if (waBindex) conditions.push(eq(schema.guests.waBindex, waBindex));
+      const rows = await db
+        .select({
+          id: schema.guests.id,
+          name: schema.guests.name,
+          ownerScope: schema.guests.ownerScope,
+          nameBindex: schema.guests.nameBindex,
+          waBindex: schema.guests.waBindex,
+        })
+        .from(schema.guests)
+        .where(conditions.length > 1 ? or(...conditions) : conditions[0])
+        .limit(50);
+      for (const row of rows) {
+        const conflict = classify(row);
+        if (conflict) conflicts.push(conflict);
+      }
+      return conflicts;
+    } catch (e) {
+      console.warn("DB findGuestConflicts failed, using local JSON fallback:", e);
+    }
+  }
+
+  const local = getLocalDb();
+  for (const row of local.guests || []) {
+    const conflict = classify(row);
+    if (conflict) conflicts.push(conflict);
+  }
+  return conflicts;
+}
+
 export async function findVerifiedGuestByKpd(
   rawKpd: unknown
 ): Promise<{ id: number; name: string; slugQuery: string; ownerScope?: string } | null> {
@@ -828,16 +946,39 @@ export async function findVerifiedGuestByKpd(
             sql`LOWER(TRIM(${schema.guests.name})) = ${normalizedLower}`
           )
         )
-        .limit(1);
+        .limit(50);
 
       if (rows.length > 0) {
-        const row = rows[0];
-        const decryptedName = decryptField(row.name);
+        const scored = rows.map((row) => {
+          const decryptedName = decryptField(row.name);
+          let score = 0;
+          if (nameBindex && row.nameBindex === nameBindex) score = Math.max(score, 4);
+          if (decryptedName.trim().toLowerCase() === normalizedLower) score = Math.max(score, 3);
+          const rowSlug = (row.slugQuery || "").toLowerCase();
+          if (
+            rowSlug === normalizedLower ||
+            rowSlug === slugVariant1 ||
+            rowSlug === slugVariant2 ||
+            rowSlug === rawCleanLower
+          ) {
+            score = Math.max(score, 2);
+          }
+          return { row, decryptedName, score };
+        });
+        const topScore = Math.max(...scored.map((s) => s.score));
+        const top = scored.filter((s) => s.score === topScore && s.score > 0);
+        if (top.length === 0) return null;
+        const distinctScopes = new Set(top.map((s) => normalizeOwnerScope(s.row.ownerScope || "couple")));
+        if (distinctScopes.size > 1) {
+          // Kecocokan ambigu lintas scope: jangan pilih sisi secara diam-diam
+          return null;
+        }
+        const chosen = top.sort((a, b) => a.row.id - b.row.id)[0];
         return {
-          id: row.id,
-          name: decryptedName,
-          slugQuery: row.slugQuery,
-          ownerScope: row.ownerScope || "couple",
+          id: chosen.row.id,
+          name: chosen.decryptedName,
+          slugQuery: chosen.row.slugQuery,
+          ownerScope: normalizeOwnerScope(chosen.row.ownerScope || "couple"),
         };
       }
     } catch (e) {
@@ -847,28 +988,36 @@ export async function findVerifiedGuestByKpd(
 
   const local = getLocalDb();
   if (local.guests && Array.isArray(local.guests)) {
-    const found = local.guests.find((g) => {
-      if (nameBindex && g.nameBindex === nameBindex) return true;
-      const gSlug = (g.slugQuery || "").toLowerCase();
-      if (
-        gSlug === normalizedLower ||
-        gSlug === slugVariant1 ||
-        gSlug === slugVariant2 ||
-        gSlug === rawCleanLower
-      ) {
-        return true;
-      }
-      const gNameDecrypted = decryptField(g.name).toLowerCase();
-      if (gNameDecrypted === normalizedLower) return true;
-      return false;
-    });
+    const candidates = local.guests
+      .map((g) => {
+        const gNameDecrypted = decryptField(g.name);
+        let score = 0;
+        if (nameBindex && g.nameBindex === nameBindex) score = Math.max(score, 4);
+        if (gNameDecrypted.trim().toLowerCase() === normalizedLower) score = Math.max(score, 3);
+        const gSlug = (g.slugQuery || "").toLowerCase();
+        if (
+          gSlug === normalizedLower ||
+          gSlug === slugVariant1 ||
+          gSlug === slugVariant2 ||
+          gSlug === rawCleanLower
+        ) {
+          score = Math.max(score, 2);
+        }
+        return { g, gNameDecrypted, score };
+      })
+      .filter((c) => c.score > 0);
 
-    if (found) {
+    if (candidates.length > 0) {
+      const topScore = Math.max(...candidates.map((c) => c.score));
+      const top = candidates.filter((c) => c.score === topScore);
+      const distinctScopes = new Set(top.map((c) => normalizeOwnerScope(c.g.ownerScope || "couple")));
+      if (distinctScopes.size > 1) return null;
+      const chosen = top.sort((a, b) => a.g.id - b.g.id)[0];
       return {
-        id: found.id,
-        name: decryptField(found.name),
-        slugQuery: found.slugQuery,
-        ownerScope: found.ownerScope || "couple",
+        id: chosen.g.id,
+        name: chosen.gNameDecrypted,
+        slugQuery: chosen.g.slugQuery,
+        ownerScope: normalizeOwnerScope(chosen.g.ownerScope || "couple"),
       };
     }
   }
@@ -904,6 +1053,7 @@ export async function createGuest(data: {
   category?: string;
   ownerScope?: string;
   createdBy?: string | null;
+  force?: boolean;
 }): Promise<GuestData> {
   const cleanName = data.name.trim();
   const slugQuery = formatGuestSlug(cleanName);
@@ -921,6 +1071,29 @@ export async function createGuest(data: {
   const db = getPostgresDb();
   if (db) {
     try {
+      const conflicts = await findGuestConflicts({
+        name: cleanName,
+        whatsappNumber: cleanPhone,
+        ownerScope,
+      });
+      if (conflicts.length > 0) {
+        if (!data.force) throw new GuestDuplicateConflictError(conflicts);
+        const [moved] = await db
+          .update(schema.guests)
+          .set({
+            name: encName,
+            slugQuery,
+            whatsappNumber: encPhone,
+            category: encCategory,
+            nameBindex,
+            waBindex,
+            ownerScope,
+            createdBy,
+          })
+          .where(eq(schema.guests.id, conflicts[0].id))
+          .returning();
+        return decryptGuestRecord(moved);
+      }
       // HMAC-SHA256 blind index enables deduplication within the same scope
       if (waBindex) {
         const existing = await db
@@ -996,6 +1169,31 @@ export async function createGuest(data: {
   }
 
   const local = getLocalDb();
+
+  const localConflicts = await findGuestConflicts({
+    name: cleanName,
+    whatsappNumber: cleanPhone,
+    ownerScope,
+  });
+  if (localConflicts.length > 0) {
+    if (!data.force) throw new GuestDuplicateConflictError(localConflicts);
+    const idx = local.guests.findIndex((g) => g.id === localConflicts[0].id);
+    if (idx !== -1) {
+      local.guests[idx] = {
+        ...local.guests[idx],
+        name: encName,
+        slugQuery,
+        whatsappNumber: encPhone,
+        category: encCategory,
+        nameBindex,
+        waBindex,
+        ownerScope,
+        createdBy,
+      };
+      saveLocalDb(local);
+      return decryptGuestRecord(local.guests[idx]);
+    }
+  }
 
   if (waBindex) {
     const existingIdx = local.guests.findIndex(
@@ -1243,7 +1441,8 @@ export async function bulkDeleteGuests(ids: number[], expectedScope?: string): P
 export async function importGuests(
   guestList: Array<{ name: string; whatsappNumber?: string | null; category?: string }>,
   ownerScope?: string,
-  createdBy?: string | null
+  createdBy?: string | null,
+  options?: { force?: boolean }
 ): Promise<number> {
   let count = 0;
   for (const item of guestList) {
@@ -1252,6 +1451,7 @@ export async function importGuests(
         ...item,
         ownerScope: ownerScope || "couple",
         createdBy: createdBy || null,
+        force: options?.force,
       });
       count++;
     }

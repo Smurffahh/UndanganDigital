@@ -334,6 +334,18 @@ export const DEFAULT_WEDDING_SETTINGS = {
     holder: string;
   }>,
   groomSideShowAccount: true,
+  showGroomPhysicalGift: true,
+  groomSideShowTasyakuran: false,
+  groomSideTasyakuranTitle: "",
+  groomSideTasyakuranStartDate: "",
+  groomSideTasyakuranEndDate: "",
+  groomSideTasyakuranTime: "",
+  groomSideTasyakuranVenue: "",
+  groomSideTasyakuranAddress: "",
+  groomSideTasyakuranMapsUrl: "",
+  groomSideTasyakuranMapsLatitude: "",
+  groomSideTasyakuranMapsLongitude: "",
+  groomSideTasyakuranMapsEmbed: "",
   brideParentAddress: "",
   brideParentBankAccounts: [] as Array<{
     brand: string;

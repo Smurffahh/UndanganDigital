@@ -9,7 +9,7 @@ import {
   updateDashboardUser,
   deleteDashboardUser,
 } from "@/lib/db/store";
-import { DEFAULT_COUPLE_WA_TEMPLATE, DEFAULT_PARENT_WA_TEMPLATE } from "@/lib/guestTemplate";
+import { getDefaultWaTemplate } from "@/lib/guestTemplate";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
 import { resolveAccountAccess } from "@/lib/scopes";
 
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
       displayName,
       guestScope: access.guestScope,
       sideScope: access.sideScope,
-      waTemplate: waTemplate || (access.role === "parent" ? DEFAULT_PARENT_WA_TEMPLATE : DEFAULT_COUPLE_WA_TEMPLATE),
+      waTemplate: waTemplate || getDefaultWaTemplate(access.role, undefined, access.guestScope),
     });
 
     return NextResponse.json({ success: true, data: newUser }, { status: 201, headers: NO_CACHE_HEADERS });

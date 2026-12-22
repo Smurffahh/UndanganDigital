@@ -37,6 +37,7 @@ interface DigitalEnvelopeProps {
   fontTheme?: FontTheme;
   showGroomAccount?: boolean;
   showBrideAccount?: boolean;
+  showPhysicalGift?: boolean;
   groomFirstName?: string;
   brideFirstName?: string;
 }
@@ -62,6 +63,7 @@ export function DigitalEnvelope({
   fontTheme = "classic",
   showGroomAccount = true,
   showBrideAccount = true,
+  showPhysicalGift = true,
   groomFirstName = "Fauzan",
   brideFirstName = "Sinta",
 }: DigitalEnvelopeProps) {
@@ -197,6 +199,7 @@ export function DigitalEnvelope({
           </div>
         </ScrollLinkedItem>
 
+        {showPhysicalGift && (giftAddress.address || giftAddress.receiver) && (
         <ScrollLinkedItem offsetY={36}>
           <article className="rounded-2xl p-6 border border-[#6B1222]/16 shadow-[0_20px_40px_-16px_rgba(67,10,20,0.14)] bg-gradient-to-br from-[#FBF7F2] via-[#F8EFE6] to-[#F1E0CE]">
             <div className="flex items-center justify-between gap-2 mb-3">
@@ -249,6 +252,7 @@ export function DigitalEnvelope({
             </button>
           </article>
         </ScrollLinkedItem>
+        )}
       </div>
 
       <Dialog open={showQrisModal} onOpenChange={setShowQrisModal}>

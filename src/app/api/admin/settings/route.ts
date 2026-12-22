@@ -115,6 +115,18 @@ const updateSettingsSchema = z.object({
   groomSideEventDateLabel: z.string().max(100).optional(),
   groomSideBankAccounts: z.array(accountItemSchema).max(20).optional(),
   groomSideShowAccount: z.boolean().optional(),
+  showGroomPhysicalGift: z.boolean().optional(),
+  groomSideShowTasyakuran: z.boolean().optional(),
+  groomSideTasyakuranTitle: z.string().max(100).optional(),
+  groomSideTasyakuranStartDate: z.string().max(50).optional(),
+  groomSideTasyakuranEndDate: z.string().max(50).optional(),
+  groomSideTasyakuranTime: z.string().max(100).optional(),
+  groomSideTasyakuranVenue: z.string().max(255).optional(),
+  groomSideTasyakuranAddress: z.string().max(1000).optional(),
+  groomSideTasyakuranMapsUrl: safeMapsUrlOrPath,
+  groomSideTasyakuranMapsLatitude: z.string().max(50).optional(),
+  groomSideTasyakuranMapsLongitude: z.string().max(50).optional(),
+  groomSideTasyakuranMapsEmbed: safeMapsUrlOrPath,
   brideParentAddress: z.string().max(1000).optional(),
   brideParentBankAccounts: z.array(accountItemSchema).max(20).optional(),
   brideParentWaSenderLabel: z.string().max(120).optional(),
@@ -155,7 +167,9 @@ export async function PUT(request: Request) {
     }
 
     if (session.role === "groom") {
-      const forbiddenKeys = Object.keys(rawUpdates).filter((k) => !k.startsWith("groomSide"));
+      const forbiddenKeys = Object.keys(rawUpdates).filter(
+        (k) => !k.startsWith("groomSide") && k !== "showGroomPhysicalGift"
+      );
       if (forbiddenKeys.length > 0) {
         return NextResponse.json(
           {

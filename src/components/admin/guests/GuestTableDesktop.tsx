@@ -82,18 +82,22 @@ export function GuestTableDesktop({
                       <Badge
                         variant="outline"
                         className={`text-[9px] px-1.5 py-0 rounded-md font-medium ${
-                          guest.ownerScope === "parent"
+                          guest.ownerScope === "parent" ||
+                          guest.ownerScope === "bride_parent" ||
+                          guest.ownerScope === "groom_parent"
                             ? "bg-amber-50 text-amber-800 border-amber-300"
                             : guest.ownerScope === "groom"
                               ? "bg-sky-50 text-sky-800 border-sky-300"
                               : "bg-slate-100 text-slate-700 border-slate-200"
                         }`}
                       >
-                        {guest.ownerScope === "parent"
-                          ? "Orang Tua"
-                          : guest.ownerScope === "groom"
-                            ? "Pihak Pria"
-                            : "Mempelai"}
+                        {guest.ownerScope === "parent" || guest.ownerScope === "bride_parent"
+                          ? "Orang Tua Wanita"
+                          : guest.ownerScope === "groom_parent"
+                            ? "Orang Tua Laki-Laki"
+                            : guest.ownerScope === "groom"
+                              ? "Pihak Pria"
+                              : "Mempelai"}
                       </Badge>
                     )}
                   </div>

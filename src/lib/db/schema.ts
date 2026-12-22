@@ -74,6 +74,12 @@ export const weddingSettings = pgTable("wedding_settings", {
   groomSideEventDateLabel: varchar("groom_side_event_date_label", { length: 100 }).default(""),
   groomSideBankAccounts: text("groom_side_bank_accounts"),
   groomSideShowAccount: boolean("groom_side_show_account").notNull().default(true),
+  brideParentAddress: text("bride_parent_address").default(""),
+  brideParentBankAccounts: text("bride_parent_bank_accounts"),
+  brideParentWaSenderLabel: varchar("bride_parent_wa_sender_label", { length: 120 }).default(""),
+  groomParentAddress: text("groom_parent_address").default(""),
+  groomParentBankAccounts: text("groom_parent_bank_accounts"),
+  groomParentWaSenderLabel: varchar("groom_parent_wa_sender_label", { length: 120 }).default(""),
   fontTheme: varchar("font_theme", { length: 32 }).notNull().default("classic"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
@@ -128,12 +134,6 @@ export const rsvpWishes = pgTable(
   ]
 );
 
-export const guestTokens = pgTable("guest_tokens", {
-  code: varchar("code", { length: 12 }).primaryKey(),
-  guestName: text("guest_name").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
-
 export const musicTracks = pgTable(
   "music_tracks",
   {
@@ -184,9 +184,6 @@ export type NewGuest = typeof guests.$inferInsert;
 
 export type RsvpWish = typeof rsvpWishes.$inferSelect;
 export type NewRsvpWish = typeof rsvpWishes.$inferInsert;
-
-export type GuestToken = typeof guestTokens.$inferSelect;
-export type NewGuestToken = typeof guestTokens.$inferInsert;
 
 export type MusicTrack = typeof musicTracks.$inferSelect;
 export type NewMusicTrack = typeof musicTracks.$inferInsert;

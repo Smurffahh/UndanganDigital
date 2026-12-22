@@ -11,8 +11,17 @@ import {
 } from "@/lib/db/store";
 import { DEFAULT_COUPLE_WA_TEMPLATE, DEFAULT_PARENT_WA_TEMPLATE } from "@/lib/guestTemplate";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
+import { resolveAccountAccess } from "@/lib/scopes";
 
 export const dynamic = "force-dynamic";
+
+const guestScopeEnum = z.enum([
+  "couple",
+  "parent",
+  "bride_parent",
+  "groom_parent",
+  "groom",
+]);
 
 const createUserSchema = z
   .object({
@@ -26,7 +35,7 @@ const createUserSchema = z
     password: z.string().trim().min(8, "Kata sandi minimal 8 karakter").max(128),
     displayName: z.string().trim().min(2, "Nama tampilan minimal 2 karakter").max(100),
     role: z.enum(["admin", "parent", "groom"]).default("parent"),
-    guestScope: z.enum(["couple", "parent", "groom"]).default("parent"),
+    guestScope: guestScopeEnum.optional(),
     sideScope: z.enum(["bride", "groom", "shared"]).optional(),
     waTemplate: z.string().max(4000).optional(),
   })
@@ -38,7 +47,7 @@ const updateUserSchema = z
     password: z.string().trim().min(8, "Kata sandi minimal 8 karakter").max(128).optional(),
     displayName: z.string().trim().min(2).max(100).optional(),
     role: z.enum(["admin", "parent", "groom"]).optional(),
-    guestScope: z.enum(["couple", "parent", "groom"]).optional(),
+    guestScope: guestScopeEnum.optional(),
     sideScope: z.enum(["bride", "groom", "shared"]).optional(),
     waTemplate: z.string().max(4000).optional(),
     isActive: z.boolean().optional(),
@@ -85,8 +94,11 @@ export async function POST(request: Request) {
     }
 
     const { username, password, displayName, role, guestScope: rawGuestScope, sideScope: rawSideScope, waTemplate } = parsed.data;
-    const guestScope = role === "groom" ? "groom" : rawGuestScope === "groom" ? "parent" : rawGuestScope;
-    const sideScope = role === "groom" ? "groom" : role === "admin" ? "bride" : rawSideScope === "shared" ? "shared" : "bride";
+    const access = resolveAccountAccess({
+      role,
+      sideScope: rawSideScope,
+      guestScope: rawGuestScope,
+    });
 
     const existing = await getDashboardUserByUsername(username);
     if (existing) {
@@ -100,11 +112,11 @@ export async function POST(request: Request) {
     const newUser = await createDashboardUser({
       username,
       passwordHash,
-      role,
+      role: access.role,
       displayName,
-      guestScope,
-      sideScope,
-      waTemplate: waTemplate || (role === "parent" ? DEFAULT_PARENT_WA_TEMPLATE : DEFAULT_COUPLE_WA_TEMPLATE),
+      guestScope: access.guestScope,
+      sideScope: access.sideScope,
+      waTemplate: waTemplate || (access.role === "parent" ? DEFAULT_PARENT_WA_TEMPLATE : DEFAULT_COUPLE_WA_TEMPLATE),
     });
 
     return NextResponse.json({ success: true, data: newUser }, { status: 201, headers: NO_CACHE_HEADERS });
@@ -137,8 +149,6 @@ export async function PATCH(request: Request) {
     }
 
     const { id, password, displayName, role, guestScope: rawGuestScope, sideScope: rawSideScope, waTemplate, isActive } = parsed.data;
-    const guestScope = role === "groom" ? "groom" : rawGuestScope === "groom" ? "parent" : rawGuestScope;
-    const sideScope = role === "groom" ? "groom" : role === "admin" ? "bride" : rawSideScope === "shared" ? "shared" : rawSideScope === "groom" ? "bride" : rawSideScope;
 
     const users = await getDashboardUsers();
     const target = users.find((u) => u.id === id);
@@ -168,15 +178,22 @@ export async function PATCH(request: Request) {
       updates.passwordHash = hashPassword(password);
     }
     if (displayName !== undefined) updates.displayName = displayName;
-    if (role !== undefined) updates.role = role;
-    if (guestScope !== undefined) updates.guestScope = guestScope;
-    if (sideScope !== undefined) updates.sideScope = sideScope;
+    const accessChanged = role !== undefined || rawGuestScope !== undefined || rawSideScope !== undefined;
+    if (accessChanged) {
+      const access = resolveAccountAccess({
+        role: role ?? target.role,
+        sideScope: rawSideScope ?? target.sideScope,
+        guestScope: rawGuestScope ?? target.guestScope,
+      });
+      updates.role = access.role;
+      updates.guestScope = access.guestScope;
+      updates.sideScope = access.sideScope;
+    }
     if (waTemplate !== undefined) updates.waTemplate = waTemplate;
     if (isActive !== undefined) updates.isActive = isActive;
 
-    const currentTokenVersion = target.tokenVersion || 1;
     if (password || isActive === false) {
-      updates.tokenVersion = currentTokenVersion + 1;
+      updates.incrementTokenVersion = true;
     }
 
     const updated = await updateDashboardUser(id, updates);

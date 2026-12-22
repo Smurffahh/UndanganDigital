@@ -334,6 +334,22 @@ export const DEFAULT_WEDDING_SETTINGS = {
     holder: string;
   }>,
   groomSideShowAccount: true,
+  brideParentAddress: "",
+  brideParentBankAccounts: [] as Array<{
+    brand: string;
+    type: string;
+    number: string;
+    holder: string;
+  }>,
+  brideParentWaSenderLabel: "",
+  groomParentAddress: "",
+  groomParentBankAccounts: [] as Array<{
+    brand: string;
+    type: string;
+    number: string;
+    holder: string;
+  }>,
+  groomParentWaSenderLabel: "",
   fontTheme: "classic" as FontTheme,
   waMessageTemplate: `Kepada Yth.
 *{nama_tamu}*

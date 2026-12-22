@@ -21,8 +21,8 @@ interface GuestImportModalProps {
   result: GuestValidationResult | null;
   onConfirmImport: () => void;
   isImporting: boolean;
-  inviteFormat: "couple" | "parent";
-  onInviteFormatChange: (value: "couple" | "parent") => void;
+  inviteFormat: "couple" | "bride_parent" | "groom_parent" | "groom";
+  onInviteFormatChange: (value: "couple" | "bride_parent" | "groom_parent" | "groom") => void;
   formatLocked?: boolean;
 }
 
@@ -101,7 +101,7 @@ export function GuestImportModal({
                 className={`flex items-start gap-2.5 min-h-11 p-3 rounded-xl border transition-colors ${
                   formatLocked ? "cursor-not-allowed opacity-60" : "cursor-pointer"
                 } ${
-                  inviteFormat === "parent"
+                  inviteFormat !== "couple"
                     ? "border-[#6B1222] bg-[#6B1222]/5"
                     : "border-slate-200 bg-white hover:bg-slate-50"
                 }`}
@@ -109,10 +109,10 @@ export function GuestImportModal({
                 <input
                   type="radio"
                   name="invite-format"
-                  value="parent"
-                  checked={inviteFormat === "parent"}
+                  value="bride_parent"
+                  checked={inviteFormat !== "couple"}
                   disabled={formatLocked}
-                  onChange={() => onInviteFormatChange("parent")}
+                  onChange={() => onInviteFormatChange("bride_parent")}
                   className="mt-0.5 h-4 w-4 shrink-0 text-[#6B1222] focus:ring-[#6B1222]"
                 />
                 <span className="min-w-0">

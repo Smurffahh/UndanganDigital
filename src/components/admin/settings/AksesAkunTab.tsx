@@ -36,6 +36,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { scopeLabel } from "@/lib/scopes";
+
+type NewAccountType = "parent_bride" | "parent_groom" | "groom" | "admin";
 
 interface DashboardUserItem {
   id: number;
@@ -61,7 +64,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
   const [newUsername, setNewUsername] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<"parent" | "admin" | "groom">("parent");
+  const [newRole, setNewRole] = useState<NewAccountType>("parent_bride");
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
 
   // Reset Password Modal State
@@ -108,6 +111,17 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
 
     setIsSubmittingCreate(true);
     try {
+      const role = newRole === "admin" ? "admin" : newRole === "groom" ? "groom" : "parent";
+      const guestScope =
+        newRole === "parent_bride"
+          ? "bride_parent"
+          : newRole === "parent_groom"
+            ? "groom_parent"
+            : newRole === "groom"
+              ? "groom"
+              : "couple";
+      const sideScope =
+        newRole === "parent_groom" || newRole === "groom" ? "groom" : "bride";
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -115,8 +129,9 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
           username: newUsername.trim().toLowerCase(),
           displayName: newDisplayName.trim(),
           password: newPassword.trim(),
-          role: newRole,
-          guestScope: newRole === "parent" ? "parent" : newRole === "groom" ? "groom" : "couple",
+          role,
+          guestScope,
+          sideScope,
         }),
       });
 
@@ -130,7 +145,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
       setNewUsername("");
       setNewDisplayName("");
       setNewPassword("");
-      setNewRole("parent");
+      setNewRole("parent_bride");
       fetchUsers();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal membuat akun baru.");
@@ -277,7 +292,13 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                                 : "bg-amber-50 text-amber-800 border-amber-300"
                           }`}
                         >
-                          {isAdmin ? "Admin Mempelai" : isGroom ? "Akun Pihak Pria" : "Akun Orang Tua"}
+                          {isAdmin
+                            ? "Admin Mempelai"
+                            : isGroom
+                              ? "Akun Pihak Pria"
+                              : u.guestScope === "groom_parent"
+                                ? "Akun Orang Tua Laki-Laki"
+                                : "Akun Orang Tua Wanita"}
                         </Badge>
                         {u.isActive ? (
                           <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
@@ -294,7 +315,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                         <span className="font-mono text-slate-600">@{u.username}</span>
                         <span>•</span>
                         <span>
-                          Lingkup tamu: <strong>{u.guestScope === "couple" ? "Tamu Mempelai" : u.guestScope === "groom" ? "Tamu Pihak Pria" : "Tamu Orang Tua"}</strong>
+                          Lingkup tamu: <strong>{scopeLabel(u.guestScope)}</strong>
                         </span>
                       </p>
                     </div>
@@ -361,7 +382,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
             </div>
 
             <div>
-              <Label htmlFor="newUsername">Nama Pengguna (Username) *</Label>
+              <Label htmlFor="newUsername">Nama Pengguna *</Label>
               <Input
                 id="newUsername"
                 value={newUsername}
@@ -375,13 +396,13 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
             </div>
 
             <div>
-              <Label htmlFor="newPassword">Kata Sandi (Password) *</Label>
+              <Label htmlFor="newPassword">Kata Sandi *</Label>
               <Input
                 id="newPassword"
                 type="text"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter"
                 required
               />
             </div>
@@ -391,15 +412,16 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
               <select
                 id="newRole"
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as "parent" | "admin" | "groom")}
+                onChange={(e) => setNewRole(e.target.value as NewAccountType)}
                 className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#6B1222]"
               >
-                <option value="parent">Akun Orang Tua (Khusus Tamu &amp; Kirim WhatsApp)</option>
-                <option value="groom">Akun Pihak Pria (Groom — Tamu &amp; Undangan Mempelai Pria)</option>
+                <option value="parent_bride">Orang Tua Wanita (Khusus Tamu &amp; Kirim WhatsApp)</option>
+                <option value="parent_groom">Orang Tua Laki-Laki (Khusus Tamu &amp; Kirim WhatsApp)</option>
+                <option value="groom">Pihak Pria (Tamu &amp; Undangan Mempelai Pria)</option>
                 <option value="admin">Admin Mempelai (Akses Lengkap Seluruh Fitur)</option>
               </select>
               <p className="text-[11px] text-slate-400 mt-1">
-                Akun Orang Tua hanya dapat melihat dan mengelola daftar tamu miliknya sendiri. Akun Pihak Pria mengelola tamu pria serta pengaturan lokasi &amp; amplop pihak pria.
+                Akun orang tua hanya dapat melihat dan mengelola daftar tamu milik pihaknya sendiri. Akun Pihak Pria mengelola tamu pria serta pengaturan lokasi &amp; amplop pihak pria.
               </p>
             </div>
 
@@ -442,7 +464,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                 type="text"
                 value={resetNewPassword}
                 onChange={(e) => setResetNewPassword(e.target.value)}
-                placeholder="Minimal 6 karakter"
+                placeholder="Minimal 8 karakter"
                 required
               />
             </div>

@@ -6,6 +6,7 @@ import { getWeddingSettings, updateWeddingSettings } from "@/lib/db/store";
 import { normalizeUrlOrPath, isValidUrlOrLocalPath } from "@/lib/urlUtils";
 import { FONT_THEME_VALUES } from "@/lib/fontThemes";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
+import { parentAllowedSettingKeys, redactPrivateSettings } from "@/lib/scopes";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +115,12 @@ const updateSettingsSchema = z.object({
   groomSideEventDateLabel: z.string().max(100).optional(),
   groomSideBankAccounts: z.array(accountItemSchema).max(20).optional(),
   groomSideShowAccount: z.boolean().optional(),
+  brideParentAddress: z.string().max(1000).optional(),
+  brideParentBankAccounts: z.array(accountItemSchema).max(20).optional(),
+  brideParentWaSenderLabel: z.string().max(120).optional(),
+  groomParentAddress: z.string().max(1000).optional(),
+  groomParentBankAccounts: z.array(accountItemSchema).max(20).optional(),
+  groomParentWaSenderLabel: z.string().max(120).optional(),
   fontTheme: z.enum(FONT_THEME_VALUES).optional(),
   createdAt: z.union([z.string().max(64), z.date()]).optional(),
   updatedAt: z.union([z.string().max(64), z.date()]).optional(),
@@ -125,7 +132,10 @@ export async function GET() {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401, headers: NO_CACHE_HEADERS });
   }
   const settings = await getWeddingSettings();
-  return NextResponse.json({ success: true, data: settings }, { headers: NO_CACHE_HEADERS });
+  return NextResponse.json(
+    { success: true, data: redactPrivateSettings(settings, session) },
+    { headers: NO_CACHE_HEADERS }
+  );
 }
 
 export async function PUT(request: Request) {
@@ -134,27 +144,17 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401, headers: NO_CACHE_HEADERS });
   }
 
-  if (session.role !== "admin" && session.role !== "groom") {
-    return NextResponse.json(
-      {
-        success: false,
-        code: "FORBIDDEN",
-        error: "Akses ditolak. Fitur ini hanya tersedia untuk admin.",
-      },
-      { status: 403, headers: NO_CACHE_HEADERS }
-    );
-  }
-
   try {
     const rawUpdates = await request.json();
 
+    if (!rawUpdates || typeof rawUpdates !== "object" || Array.isArray(rawUpdates)) {
+      return NextResponse.json(
+        { success: false, error: "Format data tidak valid" },
+        { status: 400, headers: NO_CACHE_HEADERS }
+      );
+    }
+
     if (session.role === "groom") {
-      if (!rawUpdates || typeof rawUpdates !== "object" || Array.isArray(rawUpdates)) {
-        return NextResponse.json(
-          { success: false, error: "Format data tidak valid" },
-          { status: 400, headers: NO_CACHE_HEADERS }
-        );
-      }
       const forbiddenKeys = Object.keys(rawUpdates).filter((k) => !k.startsWith("groomSide"));
       if (forbiddenKeys.length > 0) {
         return NextResponse.json(
@@ -162,6 +162,19 @@ export async function PUT(request: Request) {
             success: false,
             code: "FORBIDDEN",
             error: "Akses ditolak. Akun pihak pria hanya dapat mengubah pengaturan pihak pria.",
+          },
+          { status: 403, headers: NO_CACHE_HEADERS }
+        );
+      }
+    } else if (session.role === "parent") {
+      const allowedKeys = parentAllowedSettingKeys(session.guestScope);
+      const forbiddenKeys = Object.keys(rawUpdates).filter((k) => !allowedKeys.includes(k));
+      if (forbiddenKeys.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "FORBIDDEN",
+            error: "Akses ditolak. Akun orang tua hanya dapat mengubah data pribadi pihaknya sendiri.",
           },
           { status: 403, headers: NO_CACHE_HEADERS }
         );

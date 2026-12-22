@@ -173,6 +173,13 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         groomSideBankAccounts: [],
       };
 
+  safeSettings.brideParentAddress = "";
+  safeSettings.brideParentBankAccounts = [];
+  safeSettings.brideParentWaSenderLabel = "";
+  safeSettings.groomParentAddress = "";
+  safeSettings.groomParentBankAccounts = [];
+  safeSettings.groomParentWaSenderLabel = "";
+
   const galleryPhotos = rawGalleryPhotos.map((item) => ({
     id: item.id,
     imageUrl: item.imageUrl,

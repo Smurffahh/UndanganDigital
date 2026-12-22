@@ -15,6 +15,7 @@ import {
 } from "../crypto";
 import { formatGuestSlug } from "../guestUtils";
 import { normalizeFontTheme } from "../fontThemes";
+import { normalizeOwnerScope, scopeDbValues } from "../scopes";
 
 export type WeddingSettingsData = typeof DEFAULT_WEDDING_SETTINGS;
 export type GalleryPhotoData = typeof DEFAULT_GALLERY_PHOTOS[number];
@@ -164,6 +165,27 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     }
   }
 
+  const decryptAccountList = (raw: any, fallback: any) => {
+    if (!raw) return fallback;
+    if (typeof raw === "string") {
+      try {
+        return JSON.parse(decryptField(raw));
+      } catch {
+        return fallback;
+      }
+    }
+    return raw;
+  };
+
+  const brideParentBankAccounts = decryptAccountList(
+    row.brideParentBankAccounts,
+    DEFAULT_WEDDING_SETTINGS.brideParentBankAccounts
+  );
+  const groomParentBankAccounts = decryptAccountList(
+    row.groomParentBankAccounts,
+    DEFAULT_WEDDING_SETTINGS.groomParentBankAccounts
+  );
+
   const strOrFallback = (val: any, fallback: string): string => {
     if (val === null || val === undefined) return fallback;
     return String(val);
@@ -238,6 +260,12 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     groomSideEventDateLabel: strOrFallback(row.groomSideEventDateLabel, ""),
     groomSideBankAccounts,
     groomSideShowAccount: boolOrFallback(row.groomSideShowAccount, true),
+    brideParentAddress: strOrFallback(row.brideParentAddress, ""),
+    brideParentBankAccounts,
+    brideParentWaSenderLabel: strOrFallback(row.brideParentWaSenderLabel, ""),
+    groomParentAddress: strOrFallback(row.groomParentAddress, ""),
+    groomParentBankAccounts,
+    groomParentWaSenderLabel: strOrFallback(row.groomParentWaSenderLabel, ""),
     fontTheme: normalizeFontTheme(row.fontTheme),
   });
 }
@@ -407,6 +435,12 @@ async function ensureSettingsColumns() {
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_event_date_label VARCHAR(100) DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_bank_accounts TEXT`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_show_account BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_address TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_bank_accounts TEXT`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS bride_parent_wa_sender_label VARCHAR(120) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_parent_address TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_parent_bank_accounts TEXT`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_parent_wa_sender_label VARCHAR(120) DEFAULT ''`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS owner_scope VARCHAR(50) NOT NULL DEFAULT 'couple'`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS created_by VARCHAR(50)`;
     await sql`CREATE INDEX IF NOT EXISTS idx_guests_owner_scope ON guests(owner_scope)`;
@@ -512,6 +546,12 @@ export async function updateWeddingSettings(updates: Partial<WeddingSettingsData
   }
   if (updates.groomSideBankAccounts !== undefined) {
     dbUpdates.groomSideBankAccounts = encryptField(JSON.stringify(updates.groomSideBankAccounts));
+  }
+  if (updates.brideParentBankAccounts !== undefined) {
+    dbUpdates.brideParentBankAccounts = encryptField(JSON.stringify(updates.brideParentBankAccounts));
+  }
+  if (updates.groomParentBankAccounts !== undefined) {
+    dbUpdates.groomParentBankAccounts = encryptField(JSON.stringify(updates.groomParentBankAccounts));
   }
   if (updates.fontTheme !== undefined) {
     dbUpdates.fontTheme = normalizeFontTheme(updates.fontTheme);
@@ -719,7 +759,7 @@ export async function getGuests(scope?: string): Promise<GuestData[]> {
         rows = await db
           .select()
           .from(schema.guests)
-          .where(eq(schema.guests.ownerScope, scope))
+          .where(inArray(schema.guests.ownerScope, scopeDbValues(scope)))
           .orderBy(desc(schema.guests.createdAt));
       } else {
         rows = await db.select().from(schema.guests).orderBy(desc(schema.guests.createdAt));
@@ -733,7 +773,8 @@ export async function getGuests(scope?: string): Promise<GuestData[]> {
   const local = getLocalDb();
   let list = (local.guests || []).map(decryptGuestRecord);
   if (scope && scope !== "all") {
-    list = list.filter((g) => (g.ownerScope || "couple") === scope);
+    const allowed = scopeDbValues(scope);
+    list = list.filter((g) => allowed.includes(normalizeOwnerScope(g.ownerScope)));
   }
   return list;
 }
@@ -1051,7 +1092,7 @@ export async function updateGuest(
   if (db) {
     try {
       const condition = expectedScope
-        ? and(eq(schema.guests.id, id), eq(schema.guests.ownerScope, expectedScope))
+        ? and(eq(schema.guests.id, id), inArray(schema.guests.ownerScope, scopeDbValues(expectedScope)))
         : eq(schema.guests.id, id);
 
       const [updated] = await db
@@ -1069,7 +1110,7 @@ export async function updateGuest(
   const local = getLocalDb();
   const idx = local.guests.findIndex((g) => {
     if (g.id !== id) return false;
-    if (expectedScope && (g.ownerScope || "couple") !== expectedScope) return false;
+    if (expectedScope && !scopeDbValues(expectedScope).includes(normalizeOwnerScope(g.ownerScope))) return false;
     return true;
   });
   if (idx === -1) return null;
@@ -1093,7 +1134,7 @@ export async function deleteGuest(id: number, expectedScope?: string): Promise<b
   if (db) {
     try {
       const condition = expectedScope
-        ? and(eq(schema.guests.id, id), eq(schema.guests.ownerScope, expectedScope))
+        ? and(eq(schema.guests.id, id), inArray(schema.guests.ownerScope, scopeDbValues(expectedScope)))
         : eq(schema.guests.id, id);
       const res = await db.delete(schema.guests).where(condition).returning();
       return res.length > 0;
@@ -1106,7 +1147,7 @@ export async function deleteGuest(id: number, expectedScope?: string): Promise<b
   const initialLength = local.guests.length;
   local.guests = local.guests.filter((g) => {
     if (g.id !== id) return true;
-    if (expectedScope && (g.ownerScope || "couple") !== expectedScope) return true;
+    if (expectedScope && !scopeDbValues(expectedScope).includes(normalizeOwnerScope(g.ownerScope))) return true;
     return false;
   });
   saveLocalDb(local);
@@ -1134,7 +1175,7 @@ export async function bulkUpdateGuestStatus(
   if (db) {
     try {
       const condition = expectedScope
-        ? and(inArray(schema.guests.id, ids), eq(schema.guests.ownerScope, expectedScope))
+        ? and(inArray(schema.guests.id, ids), inArray(schema.guests.ownerScope, scopeDbValues(expectedScope)))
         : inArray(schema.guests.id, ids);
 
       const updated = await db
@@ -1156,7 +1197,7 @@ export async function bulkUpdateGuestStatus(
   let updatedCount = 0;
   local.guests = local.guests.map((g) => {
     if (idSet.has(g.id)) {
-      if (!expectedScope || (g.ownerScope || "couple") === expectedScope) {
+      if (!expectedScope || scopeDbValues(expectedScope).includes(normalizeOwnerScope(g.ownerScope))) {
         updatedCount++;
         return {
           ...g,
@@ -1178,7 +1219,7 @@ export async function bulkDeleteGuests(ids: number[], expectedScope?: string): P
   if (db) {
     try {
       const condition = expectedScope
-        ? and(inArray(schema.guests.id, ids), eq(schema.guests.ownerScope, expectedScope))
+        ? and(inArray(schema.guests.id, ids), inArray(schema.guests.ownerScope, scopeDbValues(expectedScope)))
         : inArray(schema.guests.id, ids);
       const res = await db.delete(schema.guests).where(condition).returning();
       return res.length;
@@ -1192,7 +1233,7 @@ export async function bulkDeleteGuests(ids: number[], expectedScope?: string): P
   const initialLength = local.guests.length;
   local.guests = local.guests.filter((g) => {
     if (!idSet.has(g.id)) return true;
-    if (expectedScope && (g.ownerScope || "couple") !== expectedScope) return true;
+    if (expectedScope && !scopeDbValues(expectedScope).includes(normalizeOwnerScope(g.ownerScope))) return true;
     return false;
   });
   saveLocalDb(local);
@@ -1367,13 +1408,28 @@ export async function updateDashboardUser(
     waTemplate: string;
     isActive: boolean;
     tokenVersion: number;
+    incrementTokenVersion: boolean;
   }>
 ): Promise<Omit<schema.DashboardUser, "passwordHash"> | null> {
   const dbUpdates: any = { ...updates, updatedAt: new Date() };
+  delete dbUpdates.incrementTokenVersion;
 
   const db = getPostgresDb();
   if (db) {
     try {
+      if (updates.incrementTokenVersion) {
+        const [updated] = await db
+          .update(schema.dashboardUsers)
+          .set({
+            ...dbUpdates,
+            tokenVersion: sql`${schema.dashboardUsers.tokenVersion} + 1`,
+          })
+          .where(eq(schema.dashboardUsers.id, id))
+          .returning();
+        if (!updated) return null;
+        const { passwordHash, ...safeUser } = updated;
+        return safeUser;
+      }
       const [updated] = await db
         .update(schema.dashboardUsers)
         .set(dbUpdates)
@@ -1391,6 +1447,10 @@ export async function updateDashboardUser(
   if (!local.users) local.users = [];
   const idx = local.users.findIndex((u) => u.id === id);
   if (idx === -1) return null;
+  if (updates.incrementTokenVersion) {
+    dbUpdates.tokenVersion = (local.users[idx].tokenVersion || 1) + 1;
+  }
+  delete dbUpdates.incrementTokenVersion;
   local.users[idx] = { ...local.users[idx], ...dbUpdates };
   saveLocalDb(local);
   const { passwordHash, ...safeUser } = local.users[idx];

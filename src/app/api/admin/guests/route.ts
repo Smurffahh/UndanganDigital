@@ -11,6 +11,7 @@ import {
 } from "@/lib/db/store";
 import { normalizePhoneNumber } from "@/lib/phoneUtils";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
+import { ADMIN_SCOPE_FILTERS, normalizeOwnerScope } from "@/lib/scopes";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ const guestSchema = z
     name: z.string().transform(cleanText).pipe(z.string().min(1, "Nama tamu wajib diisi").max(100)),
     whatsappNumber: z.string().max(32).optional().nullable(),
     category: z.string().max(50).optional().default("Reguler"),
-    ownerScope: z.enum(["couple", "parent", "groom"]).optional(),
+    ownerScope: z.enum(["couple", "parent", "bride_parent", "groom_parent", "groom"]).optional(),
   })
   .strict();
 
@@ -57,9 +58,9 @@ export async function GET(request: Request) {
 
     const effectiveScope =
       session.role === "admin"
-        ? requestedScope === "couple" || requestedScope === "parent" || requestedScope === "groom"
-        ? requestedScope
-        : "all"
+        ? ADMIN_SCOPE_FILTERS.includes(requestedScope as any) && requestedScope !== "all"
+          ? normalizeOwnerScope(requestedScope)
+          : "all"
         : session.guestScope;
 
     const guests = await getGuests(effectiveScope);
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
     const phone = normalizePhoneNumber(parsed.data.whatsappNumber) || null;
     const ownerScope =
       session.role === "admin"
-        ? parsed.data.ownerScope?.trim() || "couple"
+        ? normalizeOwnerScope(parsed.data.ownerScope)
         : session.guestScope;
 
     const newGuest = await createGuest({

@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import { formatGuestSlug } from "./guestUtils";
 
 const DEV_FALLBACK_ENCRYPTION_KEY = "dev_only_encryption_key_do_not_use_in_prod";
 const DEV_FALLBACK_BLIND_INDEX_SECRET = "dev_only_blind_index_secret_do_not_use_in_prod";
@@ -117,52 +116,12 @@ export function createPhoneBlindIndex(phone: string | null | undefined): string 
     .digest("hex");
 }
 
-export function encryptGuestRecord(input: {
-  name: string;
-  whatsappNumber?: string | null;
-  category?: string | null;
-  waSentStatus?: boolean;
-  waSentAt?: Date | string | null;
-}) {
-  const cleanName = input.name.trim();
-  const slugQuery = formatGuestSlug(cleanName);
-  const cleanPhone = input.whatsappNumber?.trim() || null;
-  const category = input.category?.trim() || "Reguler";
-
-  return {
-    name: encryptField(cleanName),
-    slugQuery,
-    whatsappNumber: cleanPhone ? encryptField(cleanPhone) : null,
-    category: encryptField(category),
-    nameBindex: createBlindIndex(cleanName),
-    waBindex: cleanPhone ? createPhoneBlindIndex(cleanPhone) : null,
-    waSentStatus: input.waSentStatus ?? false,
-    waSentAt: input.waSentAt ? new Date(input.waSentAt) : null,
-  };
-}
-
 export function decryptGuestRecord<T extends { name: string; whatsappNumber?: string | null; category?: string | null }>(row: T): T {
   return {
     ...row,
     name: decryptField(row.name),
     whatsappNumber: row.whatsappNumber ? decryptField(row.whatsappNumber) : null,
     category: row.category ? decryptField(row.category) : "Reguler",
-  };
-}
-
-export function encryptWishRecord(input: {
-  guestName: string;
-  attendanceStatus: string;
-  paxCount: number;
-  message: string;
-  isApproved?: boolean;
-}) {
-  return {
-    guestName: encryptField(input.guestName.trim()),
-    attendanceStatus: input.attendanceStatus,
-    paxCount: input.paxCount,
-    message: encryptField(input.message.trim()),
-    isApproved: input.isApproved ?? true,
   };
 }
 

@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth";
 import { importGuests } from "@/lib/db/store";
 import { normalizePhoneNumber } from "@/lib/phoneUtils";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
+import { normalizeOwnerScope } from "@/lib/scopes";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ const importBatchSchema = z
       .array(importGuestRowSchema)
       .min(1, "Daftar tamu tidak boleh kosong")
       .max(2000, "Jumlah tamu yang diimpor melebihi batas maksimal 2000 baris per batch"),
-    ownerScope: z.enum(["couple", "parent", "groom"]).optional(),
+    ownerScope: z.enum(["couple", "parent", "bride_parent", "groom_parent", "groom"]).optional(),
   })
   .strict();
 
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
 
     const ownerScope =
       session.role === "admin"
-        ? parsed.data.ownerScope || "couple"
+        ? normalizeOwnerScope(parsed.data.ownerScope)
         : session.guestScope;
     const createdBy = session.username;
 

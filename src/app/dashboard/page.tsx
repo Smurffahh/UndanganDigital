@@ -8,6 +8,7 @@ import {
   getDashboardUsers,
 } from "@/lib/db/store";
 import { DashboardWorkspace } from "@/components/admin/DashboardWorkspace";
+import { redactPrivateSettings } from "@/lib/scopes";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,11 @@ export default async function DashboardPage() {
   const isRestricted = session.role === "parent" || session.role === "groom";
 
   if (isRestricted) {
-    const [settings, guests] = await Promise.all([
+    const [rawSettings, guests] = await Promise.all([
       getWeddingSettings(),
       getGuests(session.guestScope),
     ]);
+    const settings = redactPrivateSettings(rawSettings, session);
 
     return (
       <DashboardWorkspace

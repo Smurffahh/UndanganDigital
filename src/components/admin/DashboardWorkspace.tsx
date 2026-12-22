@@ -123,6 +123,8 @@ export function DashboardWorkspace({
   const router = useRouter();
   const isParent = currentUser?.role === "parent";
   const isGroom = currentUser?.role === "groom";
+  const parentLabel =
+    currentUser?.guestScope === "groom_parent" ? "Orang Tua Laki-Laki" : "Orang Tua Wanita";
 
   const [activeSection, setActiveSection] = useState<AdminSection>(
     isParent || isGroom ? "guests" : "overview"
@@ -582,7 +584,7 @@ export function DashboardWorkspace({
                       : "bg-rose-50 text-rose-800 border-rose-200"
                   }`}
                 >
-                  {isParent ? "Akun Orang Tua" : isGroom ? "Akun Pihak Pria" : "Admin Mempelai"}
+                  {isParent ? `Akun ${parentLabel}` : isGroom ? "Akun Pihak Pria" : "Admin Mempelai"}
                 </Badge>
               </div>
             </div>
@@ -663,7 +665,7 @@ export function DashboardWorkspace({
                   variant="outline"
                   className="text-[10px] px-1.5 py-0 bg-amber-50 text-amber-800 border-amber-300 shrink-0"
                 >
-                  Orang Tua
+                  {parentLabel}
                 </Badge>
               )}
               {isGroom && (
@@ -741,7 +743,7 @@ export function DashboardWorkspace({
                   variant="outline"
                   className="bg-amber-50 text-amber-800 border-amber-300 text-xs font-medium"
                 >
-                  Akses Terbatas: {currentUser?.displayName || "Orang Tua"}
+                  Akses Terbatas: {currentUser?.displayName || parentLabel}
                 </Badge>
               )}
               {isGroom && (

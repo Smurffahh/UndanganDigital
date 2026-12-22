@@ -151,6 +151,7 @@ export function GuestManagementModule({
 }: GuestManagementModuleProps) {
   const isParent = currentUser?.role === "parent";
   const isGroom = currentUser?.role === "groom";
+  const effectiveScope = isParent ? currentUser?.guestScope || "bride_parent" : undefined;
 
   const [template, setTemplate] = useState<string>(() => {
     if (isParent) {
@@ -165,12 +166,12 @@ export function GuestManagementModule({
   const [isTemplateCardOpen, setIsTemplateCardOpen] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
-  const [scopeFilter, setScopeFilter] = useState<"all" | "couple" | "parent" | "groom">("all");
-  const [newOwnerScope, setNewOwnerScope] = useState<"couple" | "parent">(
-    isParent ? "parent" : "couple"
+  const [scopeFilter, setScopeFilter] = useState<"all" | "couple" | "bride_parent" | "groom_parent" | "groom">("all");
+  const [newOwnerScope, setNewOwnerScope] = useState<"couple" | "bride_parent" | "groom_parent" | "groom">(
+    isParent ? (effectiveScope as any) || "bride_parent" : "couple"
   );
-  const [inviteFormat, setInviteFormat] = useState<"couple" | "parent">(
-    isParent ? "parent" : "couple"
+  const [inviteFormat, setInviteFormat] = useState<"couple" | "bride_parent" | "groom_parent" | "groom">(
+    isParent ? (effectiveScope as any) || "bride_parent" : "couple"
   );
 
   const [newName, setNewName] = useState("");
@@ -231,9 +232,15 @@ export function GuestManagementModule({
   const filteredGuests = useMemo(() => {
     return guests.filter((g) => {
       if (isParent) {
-        if ((g.ownerScope || "couple") !== "parent") return false;
+        if (effectiveScope === "groom_parent") {
+          if ((g.ownerScope || "couple") !== "groom_parent") return false;
+        } else {
+          const set = new Set(["bride_parent", "parent"]);
+          if (!set.has(g.ownerScope || "couple")) return false;
+        }
       } else if (!isGroom && scopeFilter !== "all") {
-        if ((g.ownerScope || "couple") !== scopeFilter) return false;
+        const matchSet = new Set(scopeFilter === "bride_parent" ? ["bride_parent", "parent"] : [scopeFilter]);
+        if (!matchSet.has(g.ownerScope || "couple")) return false;
       }
 
       if (statusFilter === "unsent" && (g.waSentStatus || !g.whatsappNumber)) return false;
@@ -251,7 +258,7 @@ export function GuestManagementModule({
 
       return true;
     });
-  }, [guests, statusFilter, categoryFilter, debouncedSearch, scopeFilter, isParent, isGroom]);
+  }, [guests, statusFilter, categoryFilter, debouncedSearch, scopeFilter, isParent, isGroom, effectiveScope]);
 
   const handleSaveTemplate = async () => {
     setIsSavingTemplate(true);
@@ -342,7 +349,7 @@ export function GuestManagementModule({
           name: cleanName,
           whatsappNumber: formattedPhone,
           category: newCategory.trim() || "Reguler",
-          ownerScope: isParent ? "parent" : isGroom ? "groom" : newOwnerScope,
+          ownerScope: isParent ? effectiveScope : isGroom ? "groom" : newOwnerScope,
         }),
       });
 
@@ -733,7 +740,7 @@ export function GuestManagementModule({
 
     setIsImportingValid(true);
     try {
-      const targetScope = isParent ? "parent" : isGroom ? "groom" : inviteFormat;
+      const targetScope = isParent ? effectiveScope : isGroom ? "groom" : inviteFormat;
 
       const res = await fetch("/api/admin/guests/import", {
         method: "POST",
@@ -791,7 +798,7 @@ export function GuestManagementModule({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         guests: payloadGuests,
-        ownerScope: isParent ? "parent" : isGroom ? "groom" : newOwnerScope,
+        ownerScope: isParent ? effectiveScope : isGroom ? "groom" : newOwnerScope,
       }),
     });
 
@@ -964,14 +971,25 @@ export function GuestManagementModule({
           </button>
           <button
             type="button"
-            onClick={() => setScopeFilter("parent")}
+            onClick={() => setScopeFilter("bride_parent")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-              scopeFilter === "parent"
+              scopeFilter === "bride_parent"
                 ? "bg-white text-amber-800 shadow-2xs font-semibold"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Tamu Orang Tua ({guests.filter((g) => g.ownerScope === "parent").length})
+            Tamu Orang Tua Wanita ({guests.filter((g) => g.ownerScope === "bride_parent" || g.ownerScope === "parent").length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setScopeFilter("groom_parent")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              scopeFilter === "groom_parent"
+                ? "bg-white text-amber-800 shadow-2xs font-semibold"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Tamu Orang Tua Laki-Laki ({guests.filter((g) => g.ownerScope === "groom_parent").length})
           </button>
           <button
             type="button"
@@ -1124,11 +1142,12 @@ export function GuestManagementModule({
                     <select
                       id="singleOwnerScope"
                       value={newOwnerScope}
-                      onChange={(e) => setNewOwnerScope(e.target.value as "couple" | "parent")}
+                      onChange={(e) => setNewOwnerScope(e.target.value as "couple" | "bride_parent" | "groom_parent" | "groom")}
                       className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#6B1222]"
                     >
                       <option value="couple">Tamu Mempelai</option>
-                      <option value="parent">Tamu Orang Tua</option>
+                      <option value="bride_parent">Tamu Orang Tua Wanita</option>
+                      <option value="groom_parent">Tamu Orang Tua Laki-Laki</option>
                       <option value="groom">Tamu Pihak Pria</option>
                     </select>
                   </div>

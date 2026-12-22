@@ -108,11 +108,44 @@ export default async function InvitationPage({ searchParams }: PageProps) {
     fontTheme: normalizeFontTheme(rawSettings.fontTheme),
   };
 
+  if (verifiedGuest && verifiedGuest.ownerScope === "groom") {
+    const groomBankAccounts = settings.groomSideBankAccounts;
+    settings.venueName = settings.groomSideVenueName || settings.venueName;
+    settings.venueAddress = settings.groomSideVenueAddress || settings.venueAddress;
+    settings.venuePlusCode = settings.groomSideVenuePlusCode || settings.venuePlusCode;
+    settings.googleMapsUrl = settings.groomSideMapsUrl || settings.googleMapsUrl;
+    settings.googleMapsEmbed = settings.groomSideMapsEmbed || settings.googleMapsEmbed;
+    settings.mapsLatitude = settings.groomSideMapsLatitude || settings.mapsLatitude;
+    settings.mapsLongitude = settings.groomSideMapsLongitude || settings.mapsLongitude;
+    settings.akadTime = settings.groomSideAkadTime || settings.akadTime;
+    settings.resepsiTime = settings.groomSideResepsiTime || settings.resepsiTime;
+    settings.eventDateLabel = settings.groomSideEventDateLabel || settings.eventDateLabel;
+    if (groomBankAccounts && groomBankAccounts.length > 0) {
+      settings.bankAccounts = groomBankAccounts;
+      settings.showGroomAccount = settings.groomSideShowAccount;
+    }
+  }
+
   const showWishesInPreview = settings.showPublicPreviewWishes !== false;
   const canViewWishes = isVerifiedGuest || showWishesInPreview;
 
   const safeSettings: typeof DEFAULT_WEDDING_SETTINGS = isVerifiedGuest
-    ? settings
+    ? verifiedGuest.ownerScope === "groom"
+      ? settings
+      : {
+          ...settings,
+          groomSideVenueName: "",
+          groomSideVenueAddress: "",
+          groomSideVenuePlusCode: "",
+          groomSideMapsUrl: "",
+          groomSideMapsEmbed: "",
+          groomSideMapsLatitude: "",
+          groomSideMapsLongitude: "",
+          groomSideAkadTime: "",
+          groomSideResepsiTime: "",
+          groomSideEventDateLabel: "",
+          groomSideBankAccounts: [],
+        }
     : {
         ...settings,
         bankAccounts: [],
@@ -127,6 +160,17 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         mapsLongitude: "",
         tasyakuranAddress: "",
         tasyakuranMapsUrl: "",
+        groomSideVenueName: "",
+        groomSideVenueAddress: "",
+        groomSideVenuePlusCode: "",
+        groomSideMapsUrl: "",
+        groomSideMapsEmbed: "",
+        groomSideMapsLatitude: "",
+        groomSideMapsLongitude: "",
+        groomSideAkadTime: "",
+        groomSideResepsiTime: "",
+        groomSideEventDateLabel: "",
+        groomSideBankAccounts: [],
       };
 
   const galleryPhotos = rawGalleryPhotos.map((item) => ({

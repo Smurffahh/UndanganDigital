@@ -24,7 +24,7 @@ const importBatchSchema = z
       .array(importGuestRowSchema)
       .min(1, "Daftar tamu tidak boleh kosong")
       .max(2000, "Jumlah tamu yang diimpor melebihi batas maksimal 2000 baris per batch"),
-    ownerScope: z.enum(["couple", "parent"]).optional(),
+    ownerScope: z.enum(["couple", "parent", "groom"]).optional(),
   })
   .strict();
 
@@ -81,9 +81,9 @@ export async function POST(request: Request) {
     }
 
     const ownerScope =
-      session.role === "parent"
-        ? session.guestScope
-        : parsed.data.ownerScope || "couple";
+      session.role === "admin"
+        ? parsed.data.ownerScope || "couple"
+        : session.guestScope;
     const createdBy = session.username;
 
     const count = await importGuests(cleanedGuests, ownerScope, createdBy);

@@ -64,6 +64,7 @@ import { CoupleDataModule } from "./CoupleDataModule";
 import { EventLogisticsModule } from "./EventLogisticsModule";
 import { ThemeStudioModule } from "./ThemeStudioModule";
 import { SystemSettingsModule } from "./SystemSettingsModule";
+import { GroomEventModule } from "./GroomEventModule";
 import { DashboardSplashScreen } from "./DashboardSplashScreen";
 import {
   getSplashTransition,
@@ -98,9 +99,10 @@ interface DashboardWorkspaceProps {
   currentUser?: {
     userId: number;
     username: string;
-    role: "admin" | "parent";
+    role: "admin" | "parent" | "groom";
     displayName: string;
     guestScope: string;
+    sideScope?: string;
     waTemplate?: string;
   };
   initialSettings: WeddingSettingsData;
@@ -120,9 +122,10 @@ export function DashboardWorkspace({
 }: DashboardWorkspaceProps) {
   const router = useRouter();
   const isParent = currentUser?.role === "parent";
+  const isGroom = currentUser?.role === "groom";
 
   const [activeSection, setActiveSection] = useState<AdminSection>(
-    isParent ? "guests" : "overview"
+    isParent || isGroom ? "guests" : "overview"
   );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [pendingSection, setPendingSection] = useState<AdminSection | null>(null);
@@ -220,6 +223,31 @@ export function DashboardWorkspace({
       ];
     }
 
+    if (isGroom) {
+      return [
+        {
+          groupLabel: "Undangan Pihak Pria",
+          items: [
+            {
+              id: "guests",
+              label: "Daftar Tamu Pria",
+              description:
+                "Kelola kontak tamu pihak pria dan pengiriman pesan WhatsApp.",
+              icon: Users,
+              badge: guests.length > 0 ? guests.length : undefined,
+            },
+            {
+              id: "event",
+              label: "Acara & Lokasi Pria",
+              description:
+                "Atur jadwal, alamat lokasi, peta, dan rekening khusus tamu pihak pria.",
+              icon: Calendar,
+            },
+          ],
+        },
+      ];
+    }
+
     return [
       {
         groupLabel: "Utama & Tamu",
@@ -296,7 +324,7 @@ export function DashboardWorkspace({
         ],
       },
     ];
-  }, [isParent, guests.length, wishes.length, gallery.length]);
+  }, [isParent, isGroom, guests.length, wishes.length, gallery.length]);
 
   const flatNavItems = useMemo(
     () => navGroups.flatMap((group) => group.items),
@@ -309,6 +337,7 @@ export function DashboardWorkspace({
   const handleRequestSectionChange = useCallback(
     (target: AdminSection) => {
       if (isParent && target !== "guests") return;
+      if (isGroom && target !== "guests" && target !== "event") return;
       setIsMobileMenuOpen(false);
       if (target === activeSection) return;
       if (isDirty) {
@@ -317,7 +346,7 @@ export function DashboardWorkspace({
       }
       setActiveSection(target);
     },
-    [isParent, activeSection, isDirty]
+    [isParent, isGroom, activeSection, isDirty]
   );
 
   const handleDiscardAndNavigate = () => {
@@ -548,10 +577,12 @@ export function DashboardWorkspace({
                   className={`text-[10px] px-1.5 py-0 rounded-md font-medium ${
                     isParent
                       ? "bg-amber-50 text-amber-800 border-amber-300"
+                      : isGroom
+                      ? "bg-sky-50 text-sky-800 border-sky-300"
                       : "bg-rose-50 text-rose-800 border-rose-200"
                   }`}
                 >
-                  {isParent ? "Akun Orang Tua" : "Admin Mempelai"}
+                  {isParent ? "Akun Orang Tua" : isGroom ? "Akun Pihak Pria" : "Admin Mempelai"}
                 </Badge>
               </div>
             </div>
@@ -635,6 +666,14 @@ export function DashboardWorkspace({
                   Orang Tua
                 </Badge>
               )}
+              {isGroom && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 bg-sky-50 text-sky-800 border-sky-300 shrink-0"
+                >
+                  Pihak Pria
+                </Badge>
+              )}
               {isDirty && (
                 <span
                   className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
@@ -645,6 +684,8 @@ export function DashboardWorkspace({
             <p className="text-[11px] text-slate-500 leading-tight truncate mt-0.5">
               {isParent
                 ? currentUser?.displayName || "Daftar Tamu"
+                : isGroom
+                ? currentUser?.displayName || "Pihak Pria"
                 : `${groomFirstName} & ${brideFirstName}`}
             </p>
           </div>
@@ -701,6 +742,14 @@ export function DashboardWorkspace({
                   className="bg-amber-50 text-amber-800 border-amber-300 text-xs font-medium"
                 >
                   Akses Terbatas: {currentUser?.displayName || "Orang Tua"}
+                </Badge>
+              )}
+              {isGroom && (
+                <Badge
+                  variant="outline"
+                  className="bg-sky-50 text-sky-800 border-sky-300 text-xs font-medium"
+                >
+                  Akses Pihak Pria: {currentUser?.displayName || "Mempelai Pria"}
                 </Badge>
               )}
               {isDirty && (
@@ -811,8 +860,32 @@ export function DashboardWorkspace({
             </>
           )}
 
+          {/* Groom Role View */}
+          {isGroom && activeSection === "guests" && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/70 px-4 py-3 text-xs text-sky-900">
+                Pihak aktif: <strong>Mempelai Pria</strong>. Daftar ini hanya berisi tamu pihak pria dan
+                terpisah dari daftar tamu admin mempelai wanita.
+              </div>
+              <GuestManagementModule
+                guests={guests}
+                settings={settings}
+                currentUser={currentUser}
+                onGuestsChange={(updated) => setGuests(updated)}
+                onSettingsChange={(updated) => syncSavedSettings(updated)}
+              />
+            </div>
+          )}
+
+          {isGroom && activeSection === "event" && (
+            <GroomEventModule
+              settings={settings}
+              onSettingsChange={(updated) => syncSavedSettings(updated)}
+            />
+          )}
+
           {/* Admin Role View */}
-          {!isParent && activeSection === "overview" && (
+          {!isParent && !isGroom && activeSection === "overview" && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <Card className="border-slate-200/80 shadow-xs">
@@ -1050,7 +1123,7 @@ export function DashboardWorkspace({
             </div>
           )}
 
-          {!isParent && activeSection === "guests" && (
+          {!isParent && !isGroom && activeSection === "guests" && (
             <GuestManagementModule
               guests={guests}
               settings={settings}
@@ -1060,7 +1133,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "wishes" && (
+          {!isParent && !isGroom && activeSection === "wishes" && (
             <RsvpModerationModule
               wishes={wishes}
               guests={guests}
@@ -1068,7 +1141,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "couple" && (
+          {!isParent && !isGroom && activeSection === "couple" && (
             <CoupleDataModule
               formData={draftSettings}
               onChange={updateField}
@@ -1079,7 +1152,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "event" && (
+          {!isParent && !isGroom && activeSection === "event" && (
             <EventLogisticsModule
               formData={draftSettings}
               onChange={updateField}
@@ -1091,7 +1164,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "media" && (
+          {!isParent && !isGroom && activeSection === "media" && (
             <MediaManagementModule
               settings={settings}
               gallery={gallery}
@@ -1100,7 +1173,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "theme" && (
+          {!isParent && !isGroom && activeSection === "theme" && (
             <ThemeStudioModule
               formData={draftSettings}
               onChange={updateField}
@@ -1112,7 +1185,7 @@ export function DashboardWorkspace({
             />
           )}
 
-          {!isParent && activeSection === "settings" && (
+          {!isParent && !isGroom && activeSection === "settings" && (
             <SystemSettingsModule
               formData={draftSettings}
               onChange={updateField}

@@ -61,7 +61,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
   const [newUsername, setNewUsername] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<"parent" | "admin">("parent");
+  const [newRole, setNewRole] = useState<"parent" | "admin" | "groom">("parent");
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
 
   // Reset Password Modal State
@@ -116,7 +116,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
           displayName: newDisplayName.trim(),
           password: newPassword.trim(),
           role: newRole,
-          guestScope: newRole === "parent" ? "parent" : "couple",
+          guestScope: newRole === "parent" ? "parent" : newRole === "groom" ? "groom" : "couple",
         }),
       });
 
@@ -243,6 +243,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
           <div className="space-y-3">
             {users.map((u) => {
               const isAdmin = u.role === "admin";
+              const isGroom = u.role === "groom";
               return (
                 <div
                   key={u.id}
@@ -253,7 +254,9 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                       className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-sm ${
                         isAdmin
                           ? "bg-rose-100 text-[#6B1222]"
-                          : "bg-amber-100 text-amber-800"
+                          : isGroom
+                            ? "bg-sky-100 text-sky-800"
+                            : "bg-amber-100 text-amber-800"
                       }`}
                     >
                       {isAdmin ? <Shield className="h-5 w-5" /> : <Users className="h-5 w-5" />}
@@ -269,10 +272,12 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                           className={`text-[10px] font-medium px-2 py-0.5 rounded-md ${
                             isAdmin
                               ? "bg-rose-50 text-rose-800 border-rose-200"
-                              : "bg-amber-50 text-amber-800 border-amber-300"
+                              : isGroom
+                                ? "bg-sky-50 text-sky-800 border-sky-300"
+                                : "bg-amber-50 text-amber-800 border-amber-300"
                           }`}
                         >
-                          {isAdmin ? "Admin Mempelai" : "Akun Orang Tua"}
+                          {isAdmin ? "Admin Mempelai" : isGroom ? "Akun Pihak Pria" : "Akun Orang Tua"}
                         </Badge>
                         {u.isActive ? (
                           <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
@@ -289,7 +294,7 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
                         <span className="font-mono text-slate-600">@{u.username}</span>
                         <span>•</span>
                         <span>
-                          Lingkup tamu: <strong>{u.guestScope === "couple" ? "Tamu Mempelai" : "Tamu Orang Tua"}</strong>
+                          Lingkup tamu: <strong>{u.guestScope === "couple" ? "Tamu Mempelai" : u.guestScope === "groom" ? "Tamu Pihak Pria" : "Tamu Orang Tua"}</strong>
                         </span>
                       </p>
                     </div>
@@ -386,14 +391,15 @@ export function AksesAkunTab({ initialUsers = [] }: AksesAkunTabProps) {
               <select
                 id="newRole"
                 value={newRole}
-                onChange={(e) => setNewRole(e.target.value as "parent" | "admin")}
+                onChange={(e) => setNewRole(e.target.value as "parent" | "admin" | "groom")}
                 className="w-full h-10 px-3 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-[#6B1222]"
               >
                 <option value="parent">Akun Orang Tua (Khusus Tamu &amp; Kirim WhatsApp)</option>
+                <option value="groom">Akun Pihak Pria (Groom — Tamu &amp; Undangan Mempelai Pria)</option>
                 <option value="admin">Admin Mempelai (Akses Lengkap Seluruh Fitur)</option>
               </select>
               <p className="text-[11px] text-slate-400 mt-1">
-                Akun Orang Tua hanya dapat melihat dan mengelola daftar tamu miliknya sendiri.
+                Akun Orang Tua hanya dapat melihat dan mengelola daftar tamu miliknya sendiri. Akun Pihak Pria mengelola tamu pria serta pengaturan lokasi &amp; amplop pihak pria.
               </p>
             </div>
 

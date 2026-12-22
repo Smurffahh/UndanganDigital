@@ -1,6 +1,6 @@
 "use client";
 
-import { Send, SkipForward, X, Clock, CheckCircle2 } from "lucide-react";
+import { Send, SkipForward, X, Clock, CheckCircle2, AlertTriangle, RotateCcw } from "lucide-react";
 import type { GuestData } from "@/lib/db/store";
 import { formatPhoneDisplay } from "@/lib/phoneUtils";
 import {
@@ -24,6 +24,8 @@ interface GuestQueueModalProps {
   onSendCurrent: () => void;
   onSkipCurrent: () => void;
   renderMessage: (name: string, token?: string | null) => string;
+  errorMessage?: string | null;
+  onRetry?: () => void;
 }
 
 export function GuestQueueModal({
@@ -36,6 +38,8 @@ export function GuestQueueModal({
   onSendCurrent,
   onSkipCurrent,
   renderMessage,
+  errorMessage,
+  onRetry,
 }: GuestQueueModalProps) {
   const currentGuest = queueList[currentIndex];
   const total = queueList.length;
@@ -92,6 +96,31 @@ export function GuestQueueModal({
               {messagePreview}
             </div>
           </div>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+              <div className="space-y-1.5 flex-1">
+                <p className="leading-relaxed">{errorMessage}</p>
+                {onRetry && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onRetry}
+                    disabled={isSending || cooldownRemaining > 0}
+                    className="h-7 border-red-300 text-red-700 hover:bg-red-100"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Coba ulang</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
 
           {cooldownRemaining > 0 && (
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">

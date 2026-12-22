@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { requireSession } from "@/lib/auth";
 import { NO_CACHE_HEADERS } from "@/lib/httpHeaders";
 
 const resolveMapsBodySchema = z
@@ -10,8 +10,8 @@ const resolveMapsBodySchema = z
   .strict();
 
 export async function GET(request: Request) {
-  const admin = await requireAdmin();
-  if (!admin) {
+  const session = await requireSession();
+  if (!session || (session.role !== "admin" && session.role !== "groom")) {
     return NextResponse.json(
       { success: false, code: "FORBIDDEN", error: "Akses ditolak. Fitur ini hanya tersedia untuk admin." },
       { status: 403, headers: NO_CACHE_HEADERS }
@@ -32,8 +32,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const admin = await requireAdmin();
-  if (!admin) {
+  const session = await requireSession();
+  if (!session || (session.role !== "admin" && session.role !== "groom")) {
     return NextResponse.json(
       { success: false, code: "FORBIDDEN", error: "Akses ditolak. Fitur ini hanya tersedia untuk admin." },
       { status: 403, headers: NO_CACHE_HEADERS }

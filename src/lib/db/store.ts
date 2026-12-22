@@ -150,6 +150,20 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     }
   }
 
+  let groomSideBankAccounts = DEFAULT_WEDDING_SETTINGS.groomSideBankAccounts;
+  if (row.groomSideBankAccounts) {
+    if (typeof row.groomSideBankAccounts === "string") {
+      try {
+        const decryptedStr = decryptField(row.groomSideBankAccounts);
+        groomSideBankAccounts = JSON.parse(decryptedStr);
+      } catch {
+        groomSideBankAccounts = DEFAULT_WEDDING_SETTINGS.groomSideBankAccounts;
+      }
+    } else {
+      groomSideBankAccounts = row.groomSideBankAccounts;
+    }
+  }
+
   const strOrFallback = (val: any, fallback: string): string => {
     if (val === null || val === undefined) return fallback;
     return String(val);
@@ -212,6 +226,18 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     showPublicPreviewWishes: boolOrFallback(row.showPublicPreviewWishes, DEFAULT_WEDDING_SETTINGS.showPublicPreviewWishes),
     showGroomAccount: boolOrFallback(row.showGroomAccount, DEFAULT_WEDDING_SETTINGS.showGroomAccount),
     showBrideAccount: boolOrFallback(row.showBrideAccount, DEFAULT_WEDDING_SETTINGS.showBrideAccount),
+    groomSideVenueName: strOrFallback(row.groomSideVenueName, ""),
+    groomSideVenueAddress: strOrFallback(row.groomSideVenueAddress, ""),
+    groomSideVenuePlusCode: strOrFallback(row.groomSideVenuePlusCode, ""),
+    groomSideMapsUrl: strOrFallback(row.groomSideMapsUrl, ""),
+    groomSideMapsEmbed: strOrFallback(row.groomSideMapsEmbed, ""),
+    groomSideMapsLatitude: strOrFallback(row.groomSideMapsLatitude, ""),
+    groomSideMapsLongitude: strOrFallback(row.groomSideMapsLongitude, ""),
+    groomSideAkadTime: strOrFallback(row.groomSideAkadTime, ""),
+    groomSideResepsiTime: strOrFallback(row.groomSideResepsiTime, ""),
+    groomSideEventDateLabel: strOrFallback(row.groomSideEventDateLabel, ""),
+    groomSideBankAccounts,
+    groomSideShowAccount: boolOrFallback(row.groomSideShowAccount, true),
     fontTheme: normalizeFontTheme(row.fontTheme),
   });
 }
@@ -369,6 +395,18 @@ async function ensureSettingsColumns() {
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS font_theme VARCHAR(32) NOT NULL DEFAULT 'classic'`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_groom_account BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_bride_account BOOLEAN NOT NULL DEFAULT true`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_venue_name VARCHAR(255) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_venue_address TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_venue_plus_code VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_maps_url TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_maps_embed TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_maps_latitude VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_maps_longitude VARCHAR(50) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_akad_time VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_resepsi_time VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_event_date_label VARCHAR(100) DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_bank_accounts TEXT`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS groom_side_show_account BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS owner_scope VARCHAR(50) NOT NULL DEFAULT 'couple'`;
     await sql`ALTER TABLE guests ADD COLUMN IF NOT EXISTS created_by VARCHAR(50)`;
     await sql`CREATE INDEX IF NOT EXISTS idx_guests_owner_scope ON guests(owner_scope)`;
@@ -380,12 +418,16 @@ async function ensureSettingsColumns() {
         role VARCHAR(20) NOT NULL DEFAULT 'parent',
         display_name VARCHAR(100) NOT NULL,
         guest_scope VARCHAR(50) NOT NULL DEFAULT 'parent',
+        side_scope VARCHAR(20) NOT NULL DEFAULT 'bride',
         wa_template TEXT DEFAULT '',
         is_active BOOLEAN NOT NULL DEFAULT true,
+        token_version INTEGER NOT NULL DEFAULT 1,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
     `;
+    await sql`ALTER TABLE dashboard_users ADD COLUMN IF NOT EXISTS side_scope VARCHAR(20) NOT NULL DEFAULT 'bride'`;
+    await sql`ALTER TABLE dashboard_users ADD COLUMN IF NOT EXISTS token_version INTEGER NOT NULL DEFAULT 1`;
     await sql`CREATE INDEX IF NOT EXISTS idx_dashboard_users_username ON dashboard_users(username)`;
     await sql`CREATE INDEX IF NOT EXISTS idx_dashboard_users_role ON dashboard_users(role)`;
   } catch (err: any) {
@@ -467,6 +509,9 @@ export async function updateWeddingSettings(updates: Partial<WeddingSettingsData
   }
   if (updates.giftAddress !== undefined) {
     dbUpdates.giftAddress = encryptField(JSON.stringify(updates.giftAddress));
+  }
+  if (updates.groomSideBankAccounts !== undefined) {
+    dbUpdates.groomSideBankAccounts = encryptField(JSON.stringify(updates.groomSideBankAccounts));
   }
   if (updates.fontTheme !== undefined) {
     dbUpdates.fontTheme = normalizeFontTheme(updates.fontTheme);
@@ -695,7 +740,7 @@ export async function getGuests(scope?: string): Promise<GuestData[]> {
 
 export async function findVerifiedGuestByKpd(
   rawKpd: unknown
-): Promise<{ id: number; name: string; slugQuery: string } | null> {
+): Promise<{ id: number; name: string; slugQuery: string; ownerScope?: string } | null> {
   if (!rawKpd) return null;
   const rawStr = Array.isArray(rawKpd) ? rawKpd[0] : String(rawKpd);
   if (!rawStr) return null;
@@ -732,6 +777,7 @@ export async function findVerifiedGuestByKpd(
           name: schema.guests.name,
           slugQuery: schema.guests.slugQuery,
           nameBindex: schema.guests.nameBindex,
+          ownerScope: schema.guests.ownerScope,
         })
         .from(schema.guests)
         .where(
@@ -750,6 +796,7 @@ export async function findVerifiedGuestByKpd(
           id: row.id,
           name: decryptedName,
           slugQuery: row.slugQuery,
+          ownerScope: row.ownerScope || "couple",
         };
       }
     } catch (e) {
@@ -780,6 +827,7 @@ export async function findVerifiedGuestByKpd(
         id: found.id,
         name: decryptField(found.name),
         slugQuery: found.slugQuery,
+        ownerScope: found.ownerScope || "couple",
       };
     }
   }
@@ -985,6 +1033,18 @@ export async function updateGuest(
   }
   if (updates.category !== undefined) {
     dbUpdates.category = encryptField(updates.category?.trim() || "Reguler");
+  }
+  if (updates.waSentAt !== undefined) {
+    if (updates.waSentAt === null) {
+      dbUpdates.waSentAt = null;
+    } else {
+      const parsedDate = updates.waSentAt instanceof Date ? updates.waSentAt : new Date(updates.waSentAt);
+      if (Number.isNaN(parsedDate.getTime())) {
+        delete dbUpdates.waSentAt;
+      } else {
+        dbUpdates.waSentAt = parsedDate;
+      }
+    }
   }
 
   const db = getPostgresDb();
@@ -1213,6 +1273,7 @@ export async function getDashboardUsers(): Promise<
           role: schema.dashboardUsers.role,
           displayName: schema.dashboardUsers.displayName,
           guestScope: schema.dashboardUsers.guestScope,
+          sideScope: schema.dashboardUsers.sideScope,
           waTemplate: schema.dashboardUsers.waTemplate,
           isActive: schema.dashboardUsers.isActive,
           tokenVersion: schema.dashboardUsers.tokenVersion,
@@ -1240,11 +1301,13 @@ export async function createDashboardUser(data: {
   role?: string;
   displayName: string;
   guestScope?: string;
+  sideScope?: string;
   waTemplate?: string;
 }): Promise<Omit<schema.DashboardUser, "passwordHash">> {
   const cleanUsername = data.username.trim().toLowerCase();
   const role = data.role?.trim() || "parent";
   const guestScope = data.guestScope?.trim() || "parent";
+  const sideScope = data.sideScope?.trim() || (role === "groom" ? "groom" : role === "admin" ? "bride" : "bride");
 
   const db = getPostgresDb();
   if (db) {
@@ -1257,6 +1320,7 @@ export async function createDashboardUser(data: {
           role,
           displayName: data.displayName.trim(),
           guestScope,
+          sideScope,
           waTemplate: data.waTemplate || "",
           isActive: true,
         })
@@ -1279,6 +1343,7 @@ export async function createDashboardUser(data: {
     role,
     displayName: data.displayName.trim(),
     guestScope,
+    sideScope,
     waTemplate: data.waTemplate || "",
     isActive: true,
     tokenVersion: 1,
@@ -1298,6 +1363,7 @@ export async function updateDashboardUser(
     displayName: string;
     role: string;
     guestScope: string;
+    sideScope: string;
     waTemplate: string;
     isActive: boolean;
     tokenVersion: number;

@@ -22,7 +22,7 @@ const guestSchema = z
     name: z.string().transform(cleanText).pipe(z.string().min(1, "Nama tamu wajib diisi").max(100)),
     whatsappNumber: z.string().max(32).optional().nullable(),
     category: z.string().max(50).optional().default("Reguler"),
-    ownerScope: z.enum(["couple", "parent"]).optional(),
+    ownerScope: z.enum(["couple", "parent", "groom"]).optional(),
   })
   .strict();
 
@@ -56,11 +56,11 @@ export async function GET(request: Request) {
     const requestedScope = searchParams.get("scope");
 
     const effectiveScope =
-      session.role === "parent"
-        ? session.guestScope
-        : requestedScope === "couple" || requestedScope === "parent"
+      session.role === "admin"
+        ? requestedScope === "couple" || requestedScope === "parent" || requestedScope === "groom"
         ? requestedScope
-        : "all";
+        : "all"
+        : session.guestScope;
 
     const guests = await getGuests(effectiveScope);
     return NextResponse.json({ success: true, data: guests }, { headers: NO_CACHE_HEADERS });
@@ -87,9 +87,9 @@ export async function POST(request: Request) {
 
     const phone = normalizePhoneNumber(parsed.data.whatsappNumber) || null;
     const ownerScope =
-      session.role === "parent"
-        ? session.guestScope
-        : parsed.data.ownerScope?.trim() || "couple";
+      session.role === "admin"
+        ? parsed.data.ownerScope?.trim() || "couple"
+        : session.guestScope;
 
     const newGuest = await createGuest({
       name: parsed.data.name,
@@ -126,7 +126,7 @@ export async function PATCH(request: Request) {
         );
       }
 
-      const expectedScope = session.role === "parent" ? session.guestScope : undefined;
+      const expectedScope = session.role === "admin" ? undefined : session.guestScope;
       const count = await bulkUpdateGuestStatus(
         parsedBulk.data.ids,
         parsedBulk.data.waSentStatus,
@@ -134,7 +134,7 @@ export async function PATCH(request: Request) {
         expectedScope
       );
 
-      if (session.role === "parent" && count !== parsedBulk.data.ids.length) {
+      if (session.role !== "admin" && count !== parsedBulk.data.ids.length) {
         return NextResponse.json(
           {
             success: false,
@@ -160,7 +160,7 @@ export async function PATCH(request: Request) {
 
     const { id, waSentStatus, waSentAt, name, whatsappNumber, category } = parsed.data;
     const phone = whatsappNumber !== undefined ? (normalizePhoneNumber(whatsappNumber) || null) : undefined;
-    const expectedScope = session.role === "parent" ? session.guestScope : undefined;
+    const expectedScope = session.role === "admin" ? undefined : session.guestScope;
 
     const updated = await updateGuest(
       id,
@@ -175,7 +175,7 @@ export async function PATCH(request: Request) {
     );
 
     if (!updated) {
-      if (session.role === "parent") {
+      if (session.role !== "admin") {
         return NextResponse.json(
           {
             success: false,
@@ -206,7 +206,7 @@ export async function DELETE(request: Request) {
     const { searchParams } = new URL(request.url);
     const idsParam = searchParams.get("ids");
     const idParam = searchParams.get("id");
-    const expectedScope = session.role === "parent" ? session.guestScope : undefined;
+    const expectedScope = session.role === "admin" ? undefined : session.guestScope;
 
     if (idsParam) {
       const idList = idsParam
@@ -218,7 +218,7 @@ export async function DELETE(request: Request) {
         return NextResponse.json({ success: false, error: "Daftar ID tamu tidak valid" }, { status: 400, headers: NO_CACHE_HEADERS });
       }
       const count = await bulkDeleteGuests(idList, expectedScope);
-      if (session.role === "parent" && count !== idList.length) {
+      if (session.role !== "admin" && count !== idList.length) {
         return NextResponse.json(
           {
             success: false,
@@ -244,7 +244,7 @@ export async function DELETE(request: Request) {
     if (bodyIds && bodyIds.length > 0) {
       const cappedIds = bodyIds.slice(0, 1000);
       const count = await bulkDeleteGuests(cappedIds, expectedScope);
-      if (session.role === "parent" && count !== cappedIds.length) {
+      if (session.role !== "admin" && count !== cappedIds.length) {
         return NextResponse.json(
           {
             success: false,
@@ -269,7 +269,7 @@ export async function DELETE(request: Request) {
     }
     const deleted = await deleteGuest(idNum, expectedScope);
     if (!deleted) {
-      if (session.role === "parent") {
+      if (session.role !== "admin") {
         return NextResponse.json(
           {
             success: false,

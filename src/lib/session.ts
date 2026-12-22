@@ -3,12 +3,15 @@ import { SESSION_COOKIE_NAME, getSessionSecret } from "./auth-constants";
 
 export { SESSION_COOKIE_NAME };
 
+export type AccountSide = "bride" | "groom" | "shared";
+
 export interface SessionUser {
   userId: number;
   username: string;
-  role: "admin" | "parent";
+  role: "admin" | "parent" | "groom";
   displayName: string;
   guestScope: string;
+  sideScope?: AccountSide;
   tokenVersion: number;
   waTemplate?: string;
 }
@@ -77,7 +80,11 @@ export function verifySessionToken(token: string | null | undefined): SessionPay
       return null;
     }
 
-    if (!payload.role || !["admin", "parent"].includes(payload.role)) {
+    if (!payload.role || !["admin", "parent", "groom"].includes(payload.role)) {
+      return null;
+    }
+
+    if (payload.sideScope && !["bride", "groom", "shared"].includes(payload.sideScope)) {
       return null;
     }
 

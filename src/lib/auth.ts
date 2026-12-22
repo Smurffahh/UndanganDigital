@@ -105,12 +105,23 @@ export async function authenticateUser(
     if (dbUser && dbUser.isActive) {
       const isValid = verifyPassword(trimmedPass, dbUser.passwordHash);
       if (isValid) {
+        const role =
+          dbUser.role === "admin" || dbUser.role === "groom" ? dbUser.role : "parent";
+        const sideScope =
+          role === "groom"
+            ? "groom"
+            : role === "admin"
+              ? "bride"
+              : dbUser.sideScope === "shared" || dbUser.sideScope === "groom"
+                ? dbUser.sideScope
+                : "bride";
         return {
           userId: dbUser.id,
           username: dbUser.username,
-          role: dbUser.role as "admin" | "parent",
+          role,
           displayName: dbUser.displayName,
           guestScope: dbUser.guestScope,
+          sideScope,
           tokenVersion: dbUser.tokenVersion || 1,
           waTemplate: dbUser.waTemplate || undefined,
         };
@@ -127,6 +138,7 @@ export async function authenticateUser(
       role: "admin",
       displayName: "Mempelai (Admin)",
       guestScope: "couple",
+      sideScope: "bride",
       tokenVersion: 1,
     };
   }
@@ -173,18 +185,32 @@ export async function getServerSession(): Promise<SessionPayload | null> {
         session.username.toLowerCase() === ADMIN_USERNAME &&
         session.tokenVersion === 1
       ) {
-        return session;
+        return session.sideScope ? session : { ...session, sideScope: "bride" };
       }
       return null;
     }
     if (!dbUser.isActive) return null;
     if (dbUser.tokenVersion !== session.tokenVersion) return null;
+
+    const dbRole = dbUser.role === "admin" || dbUser.role === "groom" ? dbUser.role : "parent";
+    const dbSideScope =
+      dbRole === "groom"
+        ? "groom"
+        : dbRole === "admin"
+          ? "bride"
+          : dbUser.sideScope === "shared" || dbUser.sideScope === "groom"
+            ? dbUser.sideScope
+            : "bride";
+    return {
+      ...session,
+      role: dbRole,
+      guestScope: dbUser.guestScope,
+      sideScope: dbSideScope,
+    };
   } catch (err) {
     console.warn("DB user session validation error:", err);
     return null;
   }
-
-  return session;
 }
 
 export async function requireSession(): Promise<SessionPayload | null> {

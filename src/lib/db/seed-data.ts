@@ -317,6 +317,23 @@ export const DEFAULT_WEDDING_SETTINGS = {
   showPublicPreviewWishes: true,
   showGroomAccount: true,
   showBrideAccount: true,
+  groomSideVenueName: "",
+  groomSideVenueAddress: "",
+  groomSideVenuePlusCode: "",
+  groomSideMapsUrl: "",
+  groomSideMapsEmbed: "",
+  groomSideMapsLatitude: "",
+  groomSideMapsLongitude: "",
+  groomSideAkadTime: "",
+  groomSideResepsiTime: "",
+  groomSideEventDateLabel: "",
+  groomSideBankAccounts: [] as Array<{
+    brand: string;
+    type: string;
+    number: string;
+    holder: string;
+  }>,
+  groomSideShowAccount: true,
   fontTheme: "classic" as FontTheme,
   waMessageTemplate: `Kepada Yth.
 *{nama_tamu}*

@@ -17,9 +17,9 @@ export default async function DashboardPage() {
     redirect("/dashboard/login");
   }
 
-  const isParent = session.role === "parent";
+  const isRestricted = session.role === "parent" || session.role === "groom";
 
-  if (isParent) {
+  if (isRestricted) {
     const [settings, guests] = await Promise.all([
       getWeddingSettings(),
       getGuests(session.guestScope),

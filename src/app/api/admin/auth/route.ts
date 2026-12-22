@@ -35,6 +35,7 @@ export async function GET() {
         role: session.role,
         displayName: session.displayName,
         guestScope: session.guestScope,
+        sideScope: session.sideScope || "bride",
       },
     },
     { headers: NO_CACHE_HEADERS }
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
           role: sessionUser.role,
           displayName: sessionUser.displayName,
           guestScope: sessionUser.guestScope,
+          sideScope: sessionUser.sideScope || "bride",
         },
       },
       { headers: NO_CACHE_HEADERS }

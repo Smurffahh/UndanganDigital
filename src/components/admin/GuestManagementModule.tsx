@@ -135,7 +135,7 @@ interface GuestManagementModuleProps {
   onSettingsChange?: (updated: WeddingSettingsData) => void;
   currentUser?: {
     username: string;
-    role: "admin" | "parent";
+    role: "admin" | "parent" | "groom";
     displayName: string;
     guestScope: string;
     waTemplate?: string;
@@ -150,10 +150,14 @@ export function GuestManagementModule({
   currentUser,
 }: GuestManagementModuleProps) {
   const isParent = currentUser?.role === "parent";
+  const isGroom = currentUser?.role === "groom";
 
   const [template, setTemplate] = useState<string>(() => {
     if (isParent) {
       return currentUser?.waTemplate || DEFAULT_PARENT_WA_TEMPLATE;
+    }
+    if (isGroom) {
+      return currentUser?.waTemplate || DEFAULT_COUPLE_WA_TEMPLATE;
     }
     return currentUser?.waTemplate || settings.waMessageTemplate || DEFAULT_COUPLE_WA_TEMPLATE;
   });
@@ -161,7 +165,7 @@ export function GuestManagementModule({
   const [isTemplateCardOpen, setIsTemplateCardOpen] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
 
-  const [scopeFilter, setScopeFilter] = useState<"all" | "couple" | "parent">("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "couple" | "parent" | "groom">("all");
   const [newOwnerScope, setNewOwnerScope] = useState<"couple" | "parent">(
     isParent ? "parent" : "couple"
   );
@@ -199,6 +203,7 @@ export function GuestManagementModule({
   const [currentQueueIndex, setCurrentQueueIndex] = useState(0);
   const [cooldownRemaining, setCooldownRemaining] = useState(0);
   const [isQueueSending, setIsQueueSending] = useState(false);
+  const [queueError, setQueueError] = useState<string | null>(null);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -225,7 +230,9 @@ export function GuestManagementModule({
 
   const filteredGuests = useMemo(() => {
     return guests.filter((g) => {
-      if (!isParent && scopeFilter !== "all") {
+      if (isParent) {
+        if ((g.ownerScope || "couple") !== "parent") return false;
+      } else if (!isGroom && scopeFilter !== "all") {
         if ((g.ownerScope || "couple") !== scopeFilter) return false;
       }
 
@@ -244,12 +251,12 @@ export function GuestManagementModule({
 
       return true;
     });
-  }, [guests, statusFilter, categoryFilter, debouncedSearch, scopeFilter, isParent]);
+  }, [guests, statusFilter, categoryFilter, debouncedSearch, scopeFilter, isParent, isGroom]);
 
   const handleSaveTemplate = async () => {
     setIsSavingTemplate(true);
     try {
-      if (isParent) {
+      if (isParent || isGroom) {
         const res = await fetch("/api/admin/profile/wa-template", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -257,7 +264,11 @@ export function GuestManagementModule({
         });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || "Gagal menyimpan template");
-        toast.success("Template pesan WhatsApp Orang Tua berhasil disimpan.");
+        toast.success(
+          isGroom
+            ? "Template pesan WhatsApp Pihak Pria berhasil disimpan."
+            : "Template pesan WhatsApp Orang Tua berhasil disimpan."
+        );
       } else {
         const res = await fetch("/api/admin/settings", {
           method: "PUT",
@@ -331,7 +342,7 @@ export function GuestManagementModule({
           name: cleanName,
           whatsappNumber: formattedPhone,
           category: newCategory.trim() || "Reguler",
-          ownerScope: isParent ? "parent" : newOwnerScope,
+          ownerScope: isParent ? "parent" : isGroom ? "groom" : newOwnerScope,
         }),
       });
 
@@ -383,14 +394,21 @@ export function GuestManagementModule({
           waSentAt: nowIso,
         }),
       });
-      if (res.ok) {
-        onGuestsChange(
-          guests.map((g) =>
-            g.id === guest.id ? { ...g, slugQuery: slug, waSentStatus: true, waSentAt: nowIso } : g
-          )
-        );
-        toast.success(`Pesan WhatsApp untuk ${guest.name} dibuka.`);
+      if (!res.ok) {
+        let msg = "Gagal menyimpan status pengiriman.";
+        try {
+          const errData = await res.json();
+          if (errData?.error) msg = errData.error;
+        } catch {}
+        toast.error(`Status "${guest.name}" gagal disimpan: ${msg}`);
+        return;
       }
+      onGuestsChange(
+        guests.map((g) =>
+          g.id === guest.id ? { ...g, slugQuery: slug, waSentStatus: true, waSentAt: nowIso } : g
+        )
+      );
+      toast.success(`Pesan WhatsApp untuk ${guest.name} dibuka.`);
     } catch {
       toast.error("Gagal membuka tautan WhatsApp.");
     }
@@ -498,6 +516,7 @@ export function GuestManagementModule({
     setQueueList(withPhone);
     setCurrentQueueIndex(0);
     setCooldownRemaining(0);
+    setQueueError(null);
     setIsQueueModalOpen(true);
   };
 
@@ -514,6 +533,7 @@ export function GuestManagementModule({
     setQueueList(unsent);
     setCurrentQueueIndex(0);
     setCooldownRemaining(0);
+    setQueueError(null);
     setIsQueueModalOpen(true);
   };
 
@@ -537,7 +557,7 @@ export function GuestManagementModule({
       window.open(waUrl, "undangan_wa_sender");
 
       const nowIso = new Date().toISOString();
-      await fetch("/api/admin/guests", {
+      const res = await fetch("/api/admin/guests", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -547,12 +567,26 @@ export function GuestManagementModule({
         }),
       });
 
+      if (!res.ok) {
+        let msg = "Gagal menyimpan status pengiriman.";
+        try {
+          const errData = await res.json();
+          if (errData?.error) msg = errData.error;
+        } catch {}
+        toast.error(
+          `Status "${currentGuest.name}" gagal disimpan (${msg}). Gunakan tombol coba ulang.`
+        );
+        setQueueError(`Status "${currentGuest.name}" gagal disimpan. Coba ulang kirim status.`);
+        return;
+      }
+
       onGuestsChange(
         guests.map((g) =>
           g.id === currentGuest.id ? { ...g, slugQuery: slug, waSentStatus: true, waSentAt: nowIso } : g
         )
       );
 
+      setQueueError(null);
       toast.success(`Pesan untuk ${currentGuest.name} dibuka.`);
 
       if (currentQueueIndex + 1 < queueList.length) {
@@ -563,13 +597,15 @@ export function GuestManagementModule({
         setIsQueueModalOpen(false);
       }
     } catch {
-      toast.error("Gagal mengirim pesan pada antrean.");
+      toast.error("Gagal mengirim pesan pada antrean. Gunakan tombol coba ulang.");
+      setQueueError("Gagal membuka tautan WhatsApp. Gunakan tombol coba ulang.");
     } finally {
       setIsQueueSending(false);
     }
   };
 
   const handleQueueSkipCurrent = () => {
+    setQueueError(null);
     if (currentQueueIndex + 1 < queueList.length) {
       setCurrentQueueIndex((i) => i + 1);
       setCooldownRemaining(1);
@@ -697,7 +733,7 @@ export function GuestManagementModule({
 
     setIsImportingValid(true);
     try {
-      const targetScope = isParent ? "parent" : inviteFormat;
+      const targetScope = isParent ? "parent" : isGroom ? "groom" : inviteFormat;
 
       const res = await fetch("/api/admin/guests/import", {
         method: "POST",
@@ -755,7 +791,7 @@ export function GuestManagementModule({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         guests: payloadGuests,
-        ownerScope: isParent ? "parent" : newOwnerScope,
+        ownerScope: isParent ? "parent" : isGroom ? "groom" : newOwnerScope,
       }),
     });
 
@@ -803,7 +839,7 @@ export function GuestManagementModule({
                       : "bg-slate-50 text-slate-700 border-slate-200"
                   }`}
                 >
-                  {isParent ? "Format Khusus Orang Tua" : "Format Mempelai"}
+                  {isParent ? "Format Khusus Orang Tua" : isGroom ? "Format Pihak Pria" : "Format Mempelai"}
                 </Badge>
               </div>
               <p className="text-xs text-slate-500 mt-0.5 truncate">
@@ -902,7 +938,7 @@ export function GuestManagementModule({
       </Card>
 
       {/* Scope Filter for Admin */}
-      {!isParent && (
+      {!isParent && !isGroom && (
         <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit flex-wrap">
           <button
             type="button"
@@ -937,6 +973,17 @@ export function GuestManagementModule({
           >
             Tamu Orang Tua ({guests.filter((g) => g.ownerScope === "parent").length})
           </button>
+          <button
+            type="button"
+            onClick={() => setScopeFilter("groom")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              scopeFilter === "groom"
+                ? "bg-white text-sky-800 shadow-2xs font-semibold"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Tamu Pihak Pria ({guests.filter((g) => g.ownerScope === "groom").length})
+          </button>
         </div>
       )}
 
@@ -945,11 +992,13 @@ export function GuestManagementModule({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-base sm:text-lg font-bold text-slate-900">
-                {isParent ? "Daftar Tamu Keluarga Saya" : "Daftar Tamu Undangan"} ({filteredGuests.length} Tamu)
+                {isParent ? "Daftar Tamu Keluarga Saya" : isGroom ? "Daftar Tamu Pihak Pria" : "Daftar Tamu Undangan"} ({filteredGuests.length} Tamu)
               </CardTitle>
               <CardDescription className="mt-0.5">
                 {isParent
                   ? "Kelola kontak tamu keluarga, kirim undangan personal WhatsApp, dan pantau status pengiriman."
+                  : isGroom
+                  ? "Kelola kontak tamu pihak pria, kirim undangan personal WhatsApp, dan pantau status pengiriman."
                   : "Kelola kontak penerima, status pengiriman pesan, dan tautan undangan personal."}
               </CardDescription>
             </div>
@@ -1037,7 +1086,7 @@ export function GuestManagementModule({
                 </button>
               </div>
 
-              <div className={`grid grid-cols-1 ${!isParent ? "sm:grid-cols-4" : "sm:grid-cols-3"} gap-3`}>
+              <div className={`grid grid-cols-1 ${!isParent && !isGroom ? "sm:grid-cols-4" : "sm:grid-cols-3"} gap-3`}>
                 <div>
                   <Label htmlFor="singleName">Nama tamu *</Label>
                   <Input
@@ -1069,7 +1118,7 @@ export function GuestManagementModule({
                   />
                 </div>
 
-                {!isParent && (
+                {!isParent && !isGroom && (
                   <div>
                     <Label htmlFor="singleOwnerScope">Lingkup Tamu</Label>
                     <select
@@ -1080,6 +1129,7 @@ export function GuestManagementModule({
                     >
                       <option value="couple">Tamu Mempelai</option>
                       <option value="parent">Tamu Orang Tua</option>
+                      <option value="groom">Tamu Pihak Pria</option>
                     </select>
                   </div>
                 )}
@@ -1218,6 +1268,11 @@ export function GuestManagementModule({
         currentIndex={currentQueueIndex}
         cooldownRemaining={cooldownRemaining}
         isSending={isQueueSending}
+        errorMessage={queueError}
+        onRetry={() => {
+          setQueueError(null);
+          void handleQueueSendCurrent();
+        }}
         onSendCurrent={handleQueueSendCurrent}
         onSkipCurrent={handleQueueSkipCurrent}
         renderMessage={renderMessageForGuest}
@@ -1231,7 +1286,7 @@ export function GuestManagementModule({
         isImporting={isImportingValid}
         inviteFormat={inviteFormat}
         onInviteFormatChange={setInviteFormat}
-        formatLocked={isParent}
+        formatLocked={isParent || isGroom}
       />
 
       <GuestBulkTextModal

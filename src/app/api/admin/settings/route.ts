@@ -102,6 +102,18 @@ const updateSettingsSchema = z.object({
   showPublicPreviewWishes: z.boolean().optional(),
   showGroomAccount: z.boolean().optional(),
   showBrideAccount: z.boolean().optional(),
+  groomSideVenueName: z.string().max(255).optional(),
+  groomSideVenueAddress: z.string().max(1000).optional(),
+  groomSideVenuePlusCode: z.string().max(100).optional(),
+  groomSideMapsUrl: safeMapsUrlOrPath,
+  groomSideMapsEmbed: safeMapsUrlOrPath,
+  groomSideMapsLatitude: z.string().max(50).optional(),
+  groomSideMapsLongitude: z.string().max(50).optional(),
+  groomSideAkadTime: z.string().max(100).optional(),
+  groomSideResepsiTime: z.string().max(100).optional(),
+  groomSideEventDateLabel: z.string().max(100).optional(),
+  groomSideBankAccounts: z.array(accountItemSchema).max(20).optional(),
+  groomSideShowAccount: z.boolean().optional(),
   fontTheme: z.enum(FONT_THEME_VALUES).optional(),
   createdAt: z.union([z.string().max(64), z.date()]).optional(),
   updatedAt: z.union([z.string().max(64), z.date()]).optional(),
@@ -122,7 +134,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401, headers: NO_CACHE_HEADERS });
   }
 
-  if (session.role !== "admin") {
+  if (session.role !== "admin" && session.role !== "groom") {
     return NextResponse.json(
       {
         success: false,
@@ -135,6 +147,27 @@ export async function PUT(request: Request) {
 
   try {
     const rawUpdates = await request.json();
+
+    if (session.role === "groom") {
+      if (!rawUpdates || typeof rawUpdates !== "object" || Array.isArray(rawUpdates)) {
+        return NextResponse.json(
+          { success: false, error: "Format data tidak valid" },
+          { status: 400, headers: NO_CACHE_HEADERS }
+        );
+      }
+      const forbiddenKeys = Object.keys(rawUpdates).filter((k) => !k.startsWith("groomSide"));
+      if (forbiddenKeys.length > 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            code: "FORBIDDEN",
+            error: "Akses ditolak. Akun pihak pria hanya dapat mengubah pengaturan pihak pria.",
+          },
+          { status: 403, headers: NO_CACHE_HEADERS }
+        );
+      }
+    }
+
     const parseResult = updateSettingsSchema.safeParse(rawUpdates);
     if (!parseResult.success) {
       return NextResponse.json(

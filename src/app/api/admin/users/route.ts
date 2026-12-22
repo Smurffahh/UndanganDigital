@@ -25,8 +25,9 @@ const createUserSchema = z
       .regex(/^[a-zA-Z0-9_-]+$/, "Username hanya boleh huruf, angka, strip, dan garis bawah"),
     password: z.string().trim().min(8, "Kata sandi minimal 8 karakter").max(128),
     displayName: z.string().trim().min(2, "Nama tampilan minimal 2 karakter").max(100),
-    role: z.enum(["admin", "parent"]).default("parent"),
-    guestScope: z.enum(["couple", "parent"]).default("parent"),
+    role: z.enum(["admin", "parent", "groom"]).default("parent"),
+    guestScope: z.enum(["couple", "parent", "groom"]).default("parent"),
+    sideScope: z.enum(["bride", "groom", "shared"]).optional(),
     waTemplate: z.string().max(4000).optional(),
   })
   .strict();
@@ -36,8 +37,9 @@ const updateUserSchema = z
     id: z.coerce.number().int().positive("ID pengguna tidak valid"),
     password: z.string().trim().min(8, "Kata sandi minimal 8 karakter").max(128).optional(),
     displayName: z.string().trim().min(2).max(100).optional(),
-    role: z.enum(["admin", "parent"]).optional(),
-    guestScope: z.enum(["couple", "parent"]).optional(),
+    role: z.enum(["admin", "parent", "groom"]).optional(),
+    guestScope: z.enum(["couple", "parent", "groom"]).optional(),
+    sideScope: z.enum(["bride", "groom", "shared"]).optional(),
     waTemplate: z.string().max(4000).optional(),
     isActive: z.boolean().optional(),
   })
@@ -82,7 +84,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const { username, password, displayName, role, guestScope, waTemplate } = parsed.data;
+    const { username, password, displayName, role, guestScope: rawGuestScope, sideScope: rawSideScope, waTemplate } = parsed.data;
+    const guestScope = role === "groom" ? "groom" : rawGuestScope === "groom" ? "parent" : rawGuestScope;
+    const sideScope = role === "groom" ? "groom" : role === "admin" ? "bride" : rawSideScope === "shared" ? "shared" : "bride";
 
     const existing = await getDashboardUserByUsername(username);
     if (existing) {
@@ -99,6 +103,7 @@ export async function POST(request: Request) {
       role,
       displayName,
       guestScope,
+      sideScope,
       waTemplate: waTemplate || (role === "parent" ? DEFAULT_PARENT_WA_TEMPLATE : DEFAULT_COUPLE_WA_TEMPLATE),
     });
 
@@ -131,7 +136,9 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const { id, password, displayName, role, guestScope, waTemplate, isActive } = parsed.data;
+    const { id, password, displayName, role, guestScope: rawGuestScope, sideScope: rawSideScope, waTemplate, isActive } = parsed.data;
+    const guestScope = role === "groom" ? "groom" : rawGuestScope === "groom" ? "parent" : rawGuestScope;
+    const sideScope = role === "groom" ? "groom" : role === "admin" ? "bride" : rawSideScope === "shared" ? "shared" : rawSideScope === "groom" ? "bride" : rawSideScope;
 
     const users = await getDashboardUsers();
     const target = users.find((u) => u.id === id);
@@ -163,6 +170,7 @@ export async function PATCH(request: Request) {
     if (displayName !== undefined) updates.displayName = displayName;
     if (role !== undefined) updates.role = role;
     if (guestScope !== undefined) updates.guestScope = guestScope;
+    if (sideScope !== undefined) updates.sideScope = sideScope;
     if (waTemplate !== undefined) updates.waTemplate = waTemplate;
     if (isActive !== undefined) updates.isActive = isActive;
 

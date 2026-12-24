@@ -103,7 +103,7 @@ export function DigitalEnvelope({
           <ScrollLinkedItem direction="down" offsetY={22}>
             <JavaneseScriptAccent section="envelope" fontTheme={fontTheme} className="mb-1 text-base sm:text-lg" />
             <p className="typo-eyebrow text-[#C59B6D] mb-2">
-              Wedding Gift
+              Hadiah Pernikahan
             </p>
           </ScrollLinkedItem>
 
@@ -130,7 +130,7 @@ export function DigitalEnvelope({
         </ScrollLinkedItem>
 
         <ScrollLinkedItem offsetY={36}>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
+          <div className={`grid grid-cols-1 ${allAccounts.length > 1 ? "md:grid-cols-2" : "max-w-md mx-auto"} gap-5 mb-6`}>
             {allAccounts.map((acc, idx) => {
               const copyKey = `acc-${idx}-${acc.number}`;
               const isCopied = copiedKey === copyKey;

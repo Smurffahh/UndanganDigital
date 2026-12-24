@@ -68,17 +68,17 @@ export function CoupleProfile({
           <ScrollLinkedItem direction="down" offsetY={22}>
             <JavaneseScriptAccent section="couple" fontTheme={fontTheme} className="mb-1.5 text-base sm:text-lg" />
             <span className="inline-block px-4 py-1 rounded-full border border-[#C59B6D]/45 bg-[#FBF7F2]/90 typo-eyebrow text-[#C59B6D] tracking-[0.22em] uppercase shadow-xs mb-3">
-              Bride &amp; Groom
+              Mempelai
             </span>
           </ScrollLinkedItem>
 
           <ScrollLinkedItem offsetY={36}>
-            <p className="typo-body text-xs sm:text-sm text-[#6E4A50] mb-2">
-              Dengan Memohon Rahmat &amp; Ridho Allah SWT
-            </p>
-            <h2 className="typo-section-title">
+            <h2 className="typo-section-title text-[#6B1222] mb-1">
               Mempelai
             </h2>
+            <p className="typo-body text-xs sm:text-sm text-[#6E4A50]">
+              Dengan Memohon Rahmat &amp; Ridho Allah SWT
+            </p>
             <SongketRibbon />
           </ScrollLinkedItem>
 

@@ -127,6 +127,7 @@ export default async function InvitationPage({ searchParams }: PageProps) {
       settings.tasyakuranVenue = settings.groomSideTasyakuranVenue.trim() || settings.tasyakuranVenue;
       settings.tasyakuranAddress = settings.groomSideTasyakuranAddress.trim() || settings.tasyakuranAddress;
       settings.tasyakuranMapsUrl = settings.groomSideTasyakuranMapsUrl.trim() || settings.tasyakuranMapsUrl;
+      settings.tasyakuranMapsEmbed = settings.groomSideTasyakuranMapsEmbed.trim() || settings.tasyakuranMapsEmbed;
     } else {
       settings.showTasyakuran = false;
     }

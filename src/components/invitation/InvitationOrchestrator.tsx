@@ -396,6 +396,7 @@ export function InvitationOrchestrator({
               tasyakuranVenue={settings.tasyakuranVenue}
               tasyakuranAddress={settings.tasyakuranAddress}
               tasyakuranMapsUrl={settings.tasyakuranMapsUrl}
+              tasyakuranMapsEmbed={settings.tasyakuranMapsEmbed}
               fontTheme={fontTheme}
             />
 

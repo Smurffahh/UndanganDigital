@@ -245,6 +245,7 @@ function decryptSettingsRecord(row: any): WeddingSettingsData {
     tasyakuranVenue: strOrFallback(row.tasyakuranVenue, DEFAULT_WEDDING_SETTINGS.tasyakuranVenue),
     tasyakuranAddress: strOrFallback(row.tasyakuranAddress, DEFAULT_WEDDING_SETTINGS.tasyakuranAddress),
     tasyakuranMapsUrl: strOrFallback(row.tasyakuranMapsUrl, DEFAULT_WEDDING_SETTINGS.tasyakuranMapsUrl),
+    tasyakuranMapsEmbed: strOrFallback(row.tasyakuranMapsEmbed, DEFAULT_WEDDING_SETTINGS.tasyakuranMapsEmbed),
     showPublicPreviewWishes: boolOrFallback(row.showPublicPreviewWishes, DEFAULT_WEDDING_SETTINGS.showPublicPreviewWishes),
     showGroomAccount: boolOrFallback(row.showGroomAccount, DEFAULT_WEDDING_SETTINGS.showGroomAccount),
     showBrideAccount: boolOrFallback(row.showBrideAccount, DEFAULT_WEDDING_SETTINGS.showBrideAccount),

@@ -100,6 +100,7 @@ const updateSettingsSchema = z.object({
   tasyakuranVenue: z.string().max(255).optional(),
   tasyakuranAddress: z.string().max(1000).optional(),
   tasyakuranMapsUrl: safeMapsUrlOrPath,
+  tasyakuranMapsEmbed: safeMapsUrlOrPath,
   showPublicPreviewWishes: z.boolean().optional(),
   showGroomAccount: z.boolean().optional(),
   showBrideAccount: z.boolean().optional(),

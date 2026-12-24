@@ -314,6 +314,7 @@ export const DEFAULT_WEDDING_SETTINGS = {
   tasyakuranVenue: "",
   tasyakuranAddress: "",
   tasyakuranMapsUrl: "",
+  tasyakuranMapsEmbed: "",
   showPublicPreviewWishes: true,
   showGroomAccount: true,
   showBrideAccount: true,

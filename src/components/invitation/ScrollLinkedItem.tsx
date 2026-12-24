@@ -57,7 +57,8 @@ export function ScrollLinkedItem({
         isIntersectingRef.current = entry.isIntersecting;
 
         if (trigger === undefined || trigger === true) {
-          setIsVisible(entry.isIntersecting);
+          const passedAbove = !entry.isIntersecting && entry.boundingClientRect.bottom <= 0;
+          setIsVisible(entry.isIntersecting || passedAbove);
         }
       },
       {

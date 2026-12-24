@@ -25,11 +25,53 @@ const INDONESIAN_MONTHS = [
   "Desember",
 ];
 
+const INDONESIAN_MONTH_INDEX: Record<string, number> = {
+  januari: 0,
+  februari: 1,
+  maret: 2,
+  april: 3,
+  mei: 4,
+  juni: 5,
+  juli: 6,
+  agustus: 7,
+  september: 8,
+  oktober: 9,
+  november: 10,
+  desember: 11,
+};
+
+function parseLocalDateParts(year: number, monthIndex: number, day: number): Date | null {
+  if (monthIndex < 0 || monthIndex > 11 || day < 1 || day > 31) return null;
+  const d = new Date(year, monthIndex, day);
+  if (d.getFullYear() !== year || d.getMonth() !== monthIndex || d.getDate() !== day) {
+    return null;
+  }
+  return d;
+}
+
 export function parseEventDate(isoString?: string): Date {
   if (!isoString) {
     return new Date(DEFAULT_EVENT_DATE_ISO);
   }
-  const parsed = new Date(isoString);
+  const trimmed = isoString.trim();
+
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnly) {
+    const parsed = parseLocalDateParts(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    if (parsed) return parsed;
+  }
+
+  // Label tanggal berbahasa Indonesia dari input admin, mis. "Jum'at, 01 Januari 2027".
+  const textual = /\b(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\b/.exec(trimmed);
+  if (textual) {
+    const monthIndex = INDONESIAN_MONTH_INDEX[textual[2].toLowerCase()];
+    if (monthIndex !== undefined) {
+      const parsed = parseLocalDateParts(Number(textual[3]), monthIndex, Number(textual[1]));
+      if (parsed) return parsed;
+    }
+  }
+
+  const parsed = new Date(trimmed);
   return isNaN(parsed.getTime()) ? new Date(DEFAULT_EVENT_DATE_ISO) : parsed;
 }
 
@@ -152,6 +194,10 @@ export function formatEventDateRange(startDateStr?: string, endDateStr?: string)
   }
 }
 
+function toCalendarDateString(d: Date): string {
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function formatTasyakuranCalendarUrl(params: {
   title?: string;
   startDate?: string;
@@ -166,16 +212,17 @@ export function formatTasyakuranCalendarUrl(params: {
   const timeDesc = params.time && params.time.trim() ? `Waktu: ${params.time.trim()}` : "Acara Tasyakuran Pernikahan";
   const details = `${eventTitle}. ${timeDesc}. Lokasi: ${location}`;
 
-  const cleanStart = (params.startDate || "2027-01-01").replace(/-/g, "");
-  const cleanEnd = (params.endDate || "2027-01-02").replace(/-/g, "");
+  const startDateObj = parseEventDate(params.startDate || "2027-01-01");
+  const endDateObj = parseEventDate(params.endDate || params.startDate || "2027-01-02");
+  const cleanStart = toCalendarDateString(startDateObj);
 
   if (!params.time || !params.time.trim()) {
-    const endDateObj = new Date(params.endDate || "2027-01-02");
-    endDateObj.setDate(endDateObj.getDate() + 1);
-    const endYear = endDateObj.getFullYear();
-    const endMonth = String(endDateObj.getMonth() + 1).padStart(2, "0");
-    const endDay = String(endDateObj.getDate()).padStart(2, "0");
-    const nextDayStr = `${endYear}${endMonth}${endDay}`;
+    const nextDay = new Date(
+      endDateObj.getFullYear(),
+      endDateObj.getMonth(),
+      endDateObj.getDate() + 1
+    );
+    const nextDayStr = toCalendarDateString(nextDay);
 
     return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
       eventTitle
@@ -184,6 +231,7 @@ export function formatTasyakuranCalendarUrl(params: {
     )}&details=${encodeURIComponent(details)}`;
   }
 
+  const cleanEnd = toCalendarDateString(endDateObj);
   const dtStartUtc = `${cleanStart}T020000Z`;
   const dtEndUtc = `${cleanEnd}T110000Z`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(

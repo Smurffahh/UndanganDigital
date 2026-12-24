@@ -94,6 +94,12 @@ export function EventDetails({
   );
   const safeGoogleMapsUrl = sanitizeSafeHref(googleMapsUrl, "");
   const safeGoogleMapsEmbed = sanitizeSafeHref(googleMapsEmbed, "");
+  const safeOwnTasyakuranMapsUrl = sanitizeSafeHref(
+    tasyakuranSameLocation !== false || !tasyakuranMapsUrl?.trim()
+      ? ""
+      : tasyakuranMapsUrl,
+    ""
+  );
   const safeTasyakuranMapsEmbed = sanitizeSafeHref(
     tasyakuranSameLocation !== false || !tasyakuranMapsEmbed?.trim()
       ? ""
@@ -101,7 +107,9 @@ export function EventDetails({
     ""
   );
 
-  const bothMapsAvailable = Boolean(safeGoogleMapsEmbed && safeTasyakuranMapsEmbed);
+  const hasBrideMap = Boolean(safeGoogleMapsEmbed || safeGoogleMapsUrl);
+  const hasTasyakuranMap = Boolean(safeTasyakuranMapsEmbed || safeOwnTasyakuranMapsUrl);
+  const bothMapsAvailable = hasBrideMap && hasTasyakuranMap;
   const [activeMapTab, setActiveMapTab] = useState<"akad" | "tasyakuran">("akad");
   const isTasyakuranMapTab = activeMapTab === "tasyakuran";
   const activeMapsEmbed = isTasyakuranMapTab ? safeTasyakuranMapsEmbed : safeGoogleMapsEmbed;
@@ -409,7 +417,7 @@ export function EventDetails({
         </div>
 
         {/* MAPS EMBED */}
-        {isVerifiedGuest && (safeGoogleMapsEmbed || safeTasyakuranMapsEmbed) && (
+        {isVerifiedGuest && (hasBrideMap || hasTasyakuranMap) && (
           <ScrollLinkedItem offsetY={36} stage={3}>
             <div className="card-ornament bg-[#FBF7F2]/95 border border-[#6B1222]/16 rounded-2xl shadow-xs p-5 sm:p-6 text-center">
 
@@ -440,22 +448,28 @@ export function EventDetails({
                 </div>
               )}
 
-              <div className="w-full aspect-[16/10] sm:aspect-[16/9] rounded-xl overflow-hidden border border-[#C59B6D]/30 mb-4 shadow-inner">
-                <iframe
-                  src={activeMapsEmbed}
-                  title={`Peta Lokasi ${activeVenueName}`}
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="w-full h-full border-0"
-                />
-              </div>
+              {activeMapsEmbed ? (
+                <div className="w-full aspect-[16/10] sm:aspect-[16/9] rounded-xl overflow-hidden border border-[#C59B6D]/30 mb-4 shadow-inner">
+                  <iframe
+                    src={activeMapsEmbed}
+                    title={`Peta Lokasi ${activeVenueName}`}
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="w-full h-full border-0"
+                  />
+                </div>
+              ) : (
+                <p className="typo-body text-sm text-[#6B1222]/70 mb-4">
+                  Peta interaktif {activeVenueName} belum tersedia — gunakan tombol di bawah untuk membuka arah di Google Maps.
+                </p>
+              )}
 
               {activeMapsUrl && (
                 <a
                   href={activeMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="typo-button inline-flex items-center justify-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-[#6B1222] via-[#8C2D3E] to-[#6B1222] hover:from-[#520D1A] hover:to-[#520D1A] text-[#FBF7F2] uppercase shadow-[0_12px_24px_-8px_rgba(107,18,34,0.4)] active:scale-[0.96] transition-transform duration-150 cursor-pointer"
+                  className="typo-button inline-flex min-h-11 items-center justify-center gap-2 px-7 py-3 rounded-full bg-gradient-to-r from-[#6B1222] via-[#8C2D3E] to-[#6B1222] hover:from-[#520D1A] hover:to-[#520D1A] text-[#FBF7F2] uppercase shadow-[0_12px_24px_-8px_rgba(107,18,34,0.4)] active:scale-[0.96] transition-transform duration-150 cursor-pointer"
                 >
                   <MapPin className="w-4 h-4" />
                   <span>Buka Google Maps</span>

@@ -69,6 +69,7 @@ interface InvitationOrchestratorProps {
   showWishesInPreview?: boolean;
   showPhysicalGift?: boolean;
   fontTheme?: FontTheme;
+  isGroomSide?: boolean;
 }
 
 type RevealPhase = "cover" | "opening" | "assets-entering" | "content-ready";
@@ -84,6 +85,7 @@ export function InvitationOrchestrator({
   showWishesInPreview = true,
   showPhysicalGift = true,
   fontTheme: rawFontTheme,
+  isGroomSide = false,
 }: InvitationOrchestratorProps) {
   const fontTheme = normalizeFontTheme(rawFontTheme ?? settings.fontTheme);
   const [revealPhase, setRevealPhase] = useState<RevealPhase>("cover");
@@ -397,6 +399,7 @@ export function InvitationOrchestrator({
               tasyakuranAddress={settings.tasyakuranAddress}
               tasyakuranMapsUrl={settings.tasyakuranMapsUrl}
               tasyakuranMapsEmbed={settings.tasyakuranMapsEmbed}
+              isGroomSide={isVerifiedGuest && isGroomSide}
               fontTheme={fontTheme}
             />
 

@@ -126,8 +126,8 @@ export default async function InvitationPage({ searchParams }: PageProps) {
       settings.tasyakuranTime = settings.groomSideTasyakuranTime.trim();
       settings.tasyakuranVenue = settings.groomSideTasyakuranVenue.trim() || settings.tasyakuranVenue;
       settings.tasyakuranAddress = settings.groomSideTasyakuranAddress.trim() || settings.tasyakuranAddress;
-      settings.tasyakuranMapsUrl = settings.groomSideTasyakuranMapsUrl.trim() || settings.tasyakuranMapsUrl;
-      settings.tasyakuranMapsEmbed = settings.groomSideTasyakuranMapsEmbed.trim() || settings.tasyakuranMapsEmbed;
+      settings.tasyakuranMapsUrl = settings.groomSideTasyakuranMapsUrl.trim();
+      settings.tasyakuranMapsEmbed = settings.groomSideTasyakuranMapsEmbed.trim();
     } else {
       settings.showTasyakuran = false;
     }
@@ -278,6 +278,7 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         showWishesInPreview={showWishesInPreview}
         showPhysicalGift={showPhysicalGift}
         fontTheme={settings.fontTheme}
+        isGroomSide={isVerifiedGuest && isGroomSideScope}
       />
     </>
   );

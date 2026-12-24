@@ -37,6 +37,7 @@ interface EventDetailsProps {
   tasyakuranMapsEmbed?: string;
   isVerifiedGuest?: boolean;
   fontTheme?: FontTheme;
+  isGroomSide?: boolean;
 }
 
 const INDONESIAN_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -44,6 +45,69 @@ const INDONESIAN_MONTHS = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
   "Juli", "Agustus", "September", "Oktober", "November", "Desember",
 ];
+
+const GOOGLE_MAPS_ALLOWED_HOSTS = new Set([
+  "maps.app.goo.gl",
+  "goo.gl",
+  "maps.google.com",
+  "www.google.com",
+  "google.com",
+]);
+
+function isSafeGoogleMapsHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return GOOGLE_MAPS_ALLOWED_HOSTS.has(lower) || lower.endsWith(".google.com");
+}
+
+function extractGoogleMapsEmbed(rawUrl: string, fallbackUrl: string): string {
+  const candidate = rawUrl?.trim() || fallbackUrl?.trim() || "";
+  if (!candidate) return "";
+
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" || !isSafeGoogleMapsHost(url.hostname)) {
+      return "";
+    }
+
+    const path = url.pathname.toLowerCase();
+    const searchParams = url.searchParams;
+    let lat: string | null = null;
+    let lng: string | null = null;
+
+    const searchMatch = path.match(/\/search\/.*?\/(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i);
+    if (searchMatch) {
+      lat = searchMatch[1];
+      lng = searchMatch[2];
+    }
+
+    if (!lat || !lng) {
+      const atMatch = path.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i);
+      if (atMatch) {
+        lat = atMatch[1];
+        lng = atMatch[2];
+      }
+    }
+
+    if (!lat || !lng) {
+      const q = searchParams.get("q") || searchParams.get("query") || searchParams.get("ll");
+      if (q) {
+        const qMatch = q.match(/(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+        if (qMatch) {
+          lat = qMatch[1];
+          lng = qMatch[2];
+        }
+      }
+    }
+
+    if (lat && lng) {
+      return `https://maps.google.com/maps?q=${lat},${lng}&z=17&output=embed`;
+    }
+
+    return `https://maps.google.com/maps?q=${encodeURIComponent(url.toString())}&z=17&output=embed`;
+  } catch {
+    return "";
+  }
+}
 
 export function EventDetails({
   akadTime,
@@ -67,6 +131,7 @@ export function EventDetails({
   tasyakuranMapsEmbed = "",
   isVerifiedGuest = false,
   fontTheme = "classic",
+  isGroomSide = false,
 }: EventDetailsProps) {
   const dateObj = parseEventDate(weddingDateIso);
   const dayNumber = dateObj.getDate();
@@ -87,9 +152,11 @@ export function EventDetails({
       : tasyakuranAddress;
 
   const effectiveTasyakuranMapsUrl = sanitizeSafeHref(
-    tasyakuranSameLocation !== false || !tasyakuranMapsUrl?.trim()
-      ? googleMapsUrl
-      : tasyakuranMapsUrl,
+    isGroomSide
+      ? tasyakuranMapsUrl
+      : tasyakuranSameLocation !== false || !tasyakuranMapsUrl?.trim()
+        ? googleMapsUrl
+        : tasyakuranMapsUrl,
     ""
   );
   const safeGoogleMapsUrl = sanitizeSafeHref(googleMapsUrl, "");
@@ -107,13 +174,27 @@ export function EventDetails({
     ""
   );
 
+  // Embed pria dibangun dari URL maps pria sendiri (koordinat/query/short-link),
+  // bukan diwarisi embed lokasi wanita.
+  const groomTasyakuranMapsEmbed =
+    safeTasyakuranMapsEmbed ||
+    extractGoogleMapsEmbed(safeOwnTasyakuranMapsUrl, safeGoogleMapsUrl);
+
   const hasBrideMap = Boolean(safeGoogleMapsEmbed || safeGoogleMapsUrl);
-  const hasTasyakuranMap = Boolean(safeTasyakuranMapsEmbed || safeOwnTasyakuranMapsUrl);
-  const bothMapsAvailable = hasBrideMap && hasTasyakuranMap;
-  const [activeMapTab, setActiveMapTab] = useState<"akad" | "tasyakuran">("akad");
+  const hasTasyakuranMap = Boolean(groomTasyakuranMapsEmbed);
+  // Sisi wanita: hanya satu blok maps Akad & Resepsi, tanpa toggle Tasyakuran.
+  const groomWantsTasyakuranMap = isGroomSide && isTasyakuranActive;
+  const bothMapsAvailable = groomWantsTasyakuranMap && hasBrideMap && hasTasyakuranMap;
+  const [activeMapTab, setActiveMapTab] = useState<"akad" | "tasyakuran">(
+    groomWantsTasyakuranMap ? "tasyakuran" : "akad"
+  );
   const isTasyakuranMapTab = activeMapTab === "tasyakuran";
-  const activeMapsEmbed = isTasyakuranMapTab ? safeTasyakuranMapsEmbed : safeGoogleMapsEmbed;
-  const activeMapsUrl = isTasyakuranMapTab ? effectiveTasyakuranMapsUrl : safeGoogleMapsUrl;
+  const activeMapsEmbed = isTasyakuranMapTab
+    ? groomTasyakuranMapsEmbed
+    : safeGoogleMapsEmbed || extractGoogleMapsEmbed(safeGoogleMapsUrl, "");
+  const activeMapsUrl = isTasyakuranMapTab
+    ? (isGroomSide ? effectiveTasyakuranMapsUrl : safeGoogleMapsUrl)
+    : safeGoogleMapsUrl;
   const activeVenueName = isTasyakuranMapTab ? effectiveTasyakuranVenue : venueName;
 
   const tasyakuranStartObj = parseEventDate(tasyakuranStartDate);
@@ -417,7 +498,10 @@ export function EventDetails({
         </div>
 
         {/* MAPS EMBED */}
-        {isVerifiedGuest && (hasBrideMap || hasTasyakuranMap) && (
+        {isVerifiedGuest && (
+          hasBrideMap ||
+          (groomWantsTasyakuranMap && (hasTasyakuranMap || !!effectiveTasyakuranMapsUrl))
+        ) && (
           <ScrollLinkedItem offsetY={36} stage={3}>
             <div className="card-ornament bg-[#FBF7F2]/95 border border-[#6B1222]/16 rounded-2xl shadow-xs p-5 sm:p-6 text-center">
 
@@ -426,7 +510,7 @@ export function EventDetails({
                   <button
                     type="button"
                     onClick={() => setActiveMapTab("akad")}
-                    className={`typo-button text-xs tracking-wider uppercase font-semibold px-5 py-2 rounded-full transition-colors duration-150 cursor-pointer ${
+                    className={`typo-button inline-flex min-h-11 whitespace-nowrap items-center justify-center text-xs tracking-wider uppercase font-semibold px-5 py-2 rounded-full transition-colors duration-150 cursor-pointer ${
                       activeMapTab === "akad"
                         ? "bg-[#6B1222] text-[#FBF7F2] shadow-sm"
                         : "text-[#6B1222] hover:bg-[#6B1222]/10"
@@ -437,7 +521,7 @@ export function EventDetails({
                   <button
                     type="button"
                     onClick={() => setActiveMapTab("tasyakuran")}
-                    className={`typo-button text-xs tracking-wider uppercase font-semibold px-5 py-2 rounded-full transition-colors duration-150 cursor-pointer ${
+                    className={`typo-button inline-flex min-h-11 whitespace-nowrap items-center justify-center text-xs tracking-wider uppercase font-semibold px-5 py-2 rounded-full transition-colors duration-150 cursor-pointer ${
                       activeMapTab === "tasyakuran"
                         ? "bg-[#6B1222] text-[#FBF7F2] shadow-sm"
                         : "text-[#6B1222] hover:bg-[#6B1222]/10"

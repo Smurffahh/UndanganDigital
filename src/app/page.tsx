@@ -194,6 +194,7 @@ export default async function InvitationPage({ searchParams }: PageProps) {
         mapsLongitude: "",
         tasyakuranAddress: "",
         tasyakuranMapsUrl: "",
+        tasyakuranMapsEmbed: "",
       };
 
   safeSettings.brideParentAddress = "";

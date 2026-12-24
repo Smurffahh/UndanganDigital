@@ -243,7 +243,6 @@ export function EventDetails({
           <ScrollLinkedItem
             direction="left"
             stage={1}
-            className={isTasyakuranActive ? "md:col-span-1" : "md:col-span-1"}
           >
             <article className="h-full rounded-t-[999px] rounded-b-[120px] border-2 border-[#C59B6D]/65 bg-[#FBF7F2]/92 backdrop-blur-sm shadow-sm p-7 sm:p-10 text-center relative overflow-hidden group hover:shadow-md transition-[box-shadow] duration-300 flex flex-col justify-between">
               <div>
@@ -328,7 +327,6 @@ export function EventDetails({
           <ScrollLinkedItem
             direction="right"
             stage={2}
-            className={isTasyakuranActive ? "md:col-span-1" : "md:col-span-1"}
           >
             <article className="h-full rounded-t-[999px] rounded-b-[120px] border-2 border-[#C59B6D]/65 bg-[#FBF7F2]/92 backdrop-blur-sm shadow-sm p-7 sm:p-10 text-center relative overflow-hidden group hover:shadow-md transition-[box-shadow] duration-300 flex flex-col justify-between">
               <div>

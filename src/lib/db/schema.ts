@@ -59,6 +59,7 @@ export const weddingSettings = pgTable("wedding_settings", {
   tasyakuranVenue: varchar("tasyakuran_venue", { length: 255 }).default(""),
   tasyakuranAddress: text("tasyakuran_address").default(""),
   tasyakuranMapsUrl: text("tasyakuran_maps_url").default(""),
+  tasyakuranMapsEmbed: text("tasyakuran_maps_embed").default(""),
   showPublicPreviewWishes: boolean("show_public_preview_wishes").notNull().default(true),
   showGroomAccount: boolean("show_groom_account").notNull().default(true),
   showBrideAccount: boolean("show_bride_account").notNull().default(true),

@@ -432,6 +432,7 @@ async function ensureSettingsColumns() {
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS tasyakuran_venue VARCHAR(255) DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS tasyakuran_address TEXT DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS tasyakuran_maps_url TEXT DEFAULT ''`;
+    await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS tasyakuran_maps_embed TEXT DEFAULT ''`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_public_preview_wishes BOOLEAN NOT NULL DEFAULT true`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS font_theme VARCHAR(32) NOT NULL DEFAULT 'classic'`;
     await sql`ALTER TABLE wedding_settings ADD COLUMN IF NOT EXISTS show_groom_account BOOLEAN NOT NULL DEFAULT true`;
